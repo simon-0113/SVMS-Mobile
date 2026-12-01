@@ -2359,13 +2359,18 @@ $("#completeSessionButton").addEventListener("click", async () => {
   }
 
   const pendingPayload = buildPendingPayload(session);
+  const taskCounts = {GT: pendingPayload.GT.length, CVS: pendingPayload.CVS.length, QIAOSEN: (pendingPayload.QIAOSEN || []).length};
+  if (Object.values(taskCounts).reduce((a,b)=>a+b,0) !== session.length) {
+    alert("任務筆數不符，停止上傳並保留今日巡店。"); return;
+  }
+  pendingPayload.task_counts = taskCounts;
   const signature = payloadSignature(pendingPayload);
   const lastUploadedSignature = localStorage.getItem(LAST_UPLOAD_SIGNATURE_KEY) || "";
   const jsonAlreadyUploaded = signature === lastUploadedSignature;
 
   const totalPhotos = allSessionPhotos(session).length;
   const confirmed = confirm(
-    `確定完成巡店並上傳到 Dropbox？\n\n使用者：${userName}\n巡店：${session.length} 間\n照片：${totalPhotos} 張` +
+    `確定完成巡店並上傳到 Dropbox？\n\n使用者：${userName}\n巡店：${session.length} 間\nGT／簽約：${taskCounts.GT}｜CVS：${taskCounts.CVS}｜喬森：${taskCounts.QIAOSEN}\n照片：${totalPhotos} 張` +
     (jsonAlreadyUploaded
       ? `\n\n此批巡店資料先前已成功上傳，系統會跳過重複 JSON，只補傳尚未完成的照片。`
       : `\n\n巡店 JSON 成功上傳後會留下完成標記，避免同一批資料重複上傳。`)
