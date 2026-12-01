@@ -1103,7 +1103,7 @@ function gtForm(store, saved = {}) {
       ${fieldHTML("y27_purchase_qty_2", "Y27合約進貨條數2", optionalSaved(saved, "y27_purchase_qty_2", store.y27_purchase_qty_2 ?? ""), "number")}
       ${fieldHTML("y27_purchase_bonus_2", "Y27合約進貨獎金2", optionalSaved(saved, "y27_purchase_bonus_2", store.y27_purchase_bonus_2 ?? ""), "number")}
       ${selectHTML("y27_short_distribution", "是否分布名世短枝", yn, String(optionalSaved(saved, "y27_short_distribution", store.y27_short_distribution || "")))}
-      ${textareaHTML("note", "備註", optionalSaved(saved, "note", store.y27_note || ""))}
+      ${textareaHTML("note", "備註", saved.y27_clear_note === true ? "" : optionalSaved(saved, "note", store.y27_note || ""))}<div class="form-field full"><label><input type="checkbox" id="y27_clear_note" ${saved.y27_clear_note === true ? "checked" : ""}> 清除原有備註（V4）</label></div>
     </div></div>${photoSectionHTML()}`;
 }
 
@@ -1184,6 +1184,11 @@ function bindY27NotOpenBehavior() {
   if (!checkbox) return;
   checkbox.addEventListener("change", applyY27NotOpenState);
   applyY27NotOpenState();
+  const note = $("#note"), clear = $("#y27_clear_note");
+  if (note && clear) {
+    clear.addEventListener("change", () => { if (clear.checked) note.value = ""; });
+    note.addEventListener("input", () => { clear.checked = !note.value.trim(); });
+  }
 }
 
 async function openUpdate(store, sessionItem = null) {
@@ -1238,7 +1243,8 @@ function collectGT() {
     y27_purchase_qty_2: notOpen ? undefined : numberOrUndefined("#y27_purchase_qty_2"),
     y27_purchase_bonus_2: notOpen ? undefined : numberOrUndefined("#y27_purchase_bonus_2"),
     y27_short_distribution: notOpen ? undefined : selected("#y27_short_distribution"),
-    note: $("#note").value.trim()
+    note: $("#note").value.trim() === String(currentStore?.y27_note ?? "").trim() ? undefined : ($("#note").value.trim() || undefined),
+    y27_clear_note: !$("#note").value.trim() && (Boolean($("#y27_clear_note")?.checked) || Boolean(String(currentStore?.y27_note ?? "").trim())) ? true : undefined
   };
 }
 
