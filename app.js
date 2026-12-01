@@ -2438,25 +2438,26 @@ async function loadQiaosen() {
   return qiaosenData;
 }
 function installQiaosen() {
-  const btn=document.createElement('button'); btn.type='button'; btn.className='home-action'; btn.textContent='喬森分布確認';
-  $('[data-view="settingsView"]').before(btn);
+  const btn=document.createElement('button'); btn.type='button'; btn.className='home-action'; btn.innerHTML='<span style="display:flex;align-items:center;gap:12px;text-align:left"><span style="font-size:22px;line-height:1">📋</span><span style="display:flex;flex-direction:column;align-items:flex-start;gap:3px"><strong>喬森分布確認</strong><small style="color:#111;font-size:.88em;font-weight:400">確認商品陳列與分布狀況</small></span></span>';
+  $('[data-view="searchView"]').after(btn);
   const view=document.createElement('section'); view.id='qiaosenView'; view.className='view'; view.hidden=true;
-  view.innerHTML='<div class="search-panel"><label>店名、地址或負責人</label><input id="qSearch" type="search" placeholder="輸入關鍵字"></div><div id="qResults"></div>';
+  view.innerHTML='<section class="search-panel"><label for="qSearch">店名、地址或負責人</label><div class="search-row"><input id="qSearch" type="search" autocomplete="off" placeholder="輸入店名、地址或負責人"><button id="qSearchButton" type="button">查詢</button></div></section><div id="qResults" class="results q-results"></div>';
   $('main').append(view);
   btn.onclick=async()=>{try {await loadQiaosen(); showView('qiaosenView','喬森分布確認'); renderQiaosen();}catch(e){alert(e.message);}};
-  $('#qSearch').oninput=renderQiaosen;
+  $('#qSearch').oninput=renderQiaosen; $('#qSearchButton').onclick=renderQiaosen; $('#qSearch').onkeydown=e=>{if(e.key==='Enter')renderQiaosen();};
 }
 function renderQiaosen(){
  const q=normalize($('#qSearch').value); const matches=qiaosenData.stores.filter(s=>!q||normalize(s.store_name+' '+s.address+' '+s.owner).includes(q)).slice(0,60);
- $('#qResults').innerHTML=matches.map(s=>`<div class="card"><h3>${escapeHtml(s.store_name)}</h3><p>${escapeHtml(s.address)}｜${escapeHtml(s.owner||'未分配')}${s.invalid?'｜無效標記 '+escapeHtml(s.invalid):''}</p><button class="update-launch" type="button" data-qrow="${s.row}">分布確認</button></div>`).join('');
+ $('#qResults').innerHTML=matches.map(s=>`<article class="card q-store"><h3>${escapeHtml(s.store_name)}</h3><p>${escapeHtml(s.address)}</p><p>負責人：${escapeHtml(s.owner||'未分配')}${s.invalid?'｜無效標記 '+escapeHtml(s.invalid):''}</p><button class="update-launch" type="button" data-qrow="${s.row}">分布更新</button></article>`).join('') || '<div class="empty-state">找不到符合的店家</div>';
  $$('[data-qrow]').forEach(b=>b.onclick=()=>openQiaosen(qiaosenData.stores.find(s=>s.row===Number(b.dataset.qrow))));
 }
 async function editQiaosen(item){try{await loadQiaosen(); const s=qiaosenData.stores.find(s=>s.row===item.update.qiaosen_row&&s.store_name===item.store_name); if(!s)throw Error('店家索引已變更'); await openQiaosen(s,item);}catch(e){alert(e.message);}}
 async function openQiaosen(s,item=null){
  await cleanupUncommittedPhotoDraft(); currentStore={...s,channel:'QIAOSEN'}; const u=item?.update||{};
  $('#updateChannel').value='QIAOSEN'; $('#editingSessionId').value=item?.id||''; $('#updateStoreTitle').textContent=s.store_name+'｜喬森分布確認';
- $('#updateFields').innerHTML=`<p>${escapeHtml(s.address)}｜${escapeHtml(s.owner||'未分配')}</p><label>巡店日期<input id="visit_date" type="date" required value="${escapeHtml(u.visit_date||localDateISO())}"></label><p>V：有陳列及分布；D：僅分布；未選：不更新；無：清除原值。</p><div id="qCounts"></div>`+qiaosenData.products.map((p,i)=>`<div class="form-field"><label>${escapeHtml(p)}</label><select data-qproduct="${i}">${[['','未選'],['V','V 陳列'],['D','D 分布'],['X','無']].map(([v,l])=>`<option value="${v}" ${u.qiaosen_products?.[p]===v?'selected':''}>${l}</option>`).join('')}</select></div>`).join('')+photoSectionHTML();
- const count=()=>{$('#qCounts').textContent='陳列 '+$$('[data-qproduct]').filter(x=>x.value==='V').length+'｜分布 '+$$('[data-qproduct]').filter(x=>['V','D'].includes(x.value)).length;}; $$('[data-qproduct]').forEach(x=>x.onchange=count); count(); showView('updateView','喬森分布確認'); await preparePhotoDraft(item);
+ $('#updateFields').innerHTML=`<div class="q-update"><p class="q-address">${escapeHtml(s.address)}｜${escapeHtml(s.owner||'未分配')}</p><div class="form-field"><label for="visit_date">巡店日期</label><input id="visit_date" type="date" required value="${escapeHtml(u.visit_date||localDateISO())}"></div><p class="form-help">V：陳列及分布；D：僅分布。未選不更新。</p><div id="qCounts" class="q-counts"></div><div class="q-table"><div class="q-product q-heading"><span>商品名稱</span><span>V</span><span>D</span></div>`+qiaosenData.products.map((p,i)=>`<div class="q-product" data-qline="${i}"><span class="q-name">${escapeHtml(p)}<button type="button" class="q-clear" data-qclear="${i}">清除原值</button></span><input type="hidden" data-qproduct="${i}" value="${escapeHtml(u.qiaosen_products?.[p]||'')}">${['V','D'].map(v=>`<button type="button" class="q-mark" data-qmark="${v}" aria-label="${escapeHtml(p)} ${v}" aria-pressed="false">${v}</button>`).join('')}</div>`).join('')+'</div></div>'+photoSectionHTML();
+ const count=()=>{const fields=$$('[data-qproduct]'); $('#qCounts').innerHTML=`<span>陳列 <strong>${fields.filter(x=>x.value==='V').length}</strong></span><span>分布 <strong>${fields.filter(x=>['V','D'].includes(x.value)).length}</strong></span>`;};
+ $$('[data-qline]').forEach(row=>{const field=row.querySelector('[data-qproduct]'); const buttons=[...row.querySelectorAll('[data-qmark]')]; const clear=row.querySelector('[data-qclear]'); const refresh=()=>{buttons.forEach(btn=>btn.setAttribute('aria-pressed',String(field.value===btn.dataset.qmark)));clear.textContent=field.value==='X'?'已選清除（取消）':'清除原值';clear.setAttribute('aria-pressed',String(field.value==='X'));count();}; buttons.forEach(btn=>btn.onclick=()=>{field.value=field.value===btn.dataset.qmark?'':btn.dataset.qmark;refresh();});clear.onclick=()=>{field.value=field.value==='X'?'':'X';refresh();};refresh();}); count(); showView('updateView','喬森分布更新'); await preparePhotoDraft(item);
 }
 function collectQiaosen(){return {visit_date:$('#visit_date').value,store_name:currentStore.store_name,qiaosen_row:currentStore.row,address:currentStore.address,qiaosen_products:Object.fromEntries($$('[data-qproduct]').filter(x=>x.value).map(x=>[qiaosenData.products[Number(x.dataset.qproduct)],x.value]))};}
 
