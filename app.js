@@ -388,7 +388,7 @@ async function uploadVisitPhoto(userName, sessionItem, photoMeta) {
   formData.append("store_name", sessionItem.update?.store_name || sessionItem.store_name || "");
   formData.append("visit_date", sessionItem.update?.visit_date || localDateISO());
   formData.append("captured_at", photoMeta.captured_at || new Date().toISOString());
-  formData.append("photo_note", photoMeta.note || "");
+  formData.append("photo_note", (sessionItem.channel === "QIAOSEN" ? "喬森分布確認_" : "") + (photoMeta.note || ""));
   formData.append("photo", record.blob, `${photoMeta.id}.jpg`);
 
   const response = await fetch(SVMS_UPLOAD_ENDPOINT, {
@@ -1521,12 +1521,13 @@ function renderSession() {
   downloadButton.disabled = session.length === 0;
   downloadButton.textContent = "下載更新檔案";
 
-  $("#sessionList").innerHTML = session.map(item => `<article class="session-item"><div><h3>${escapeHtml(item.store_name)}</h3><p>${escapeHtml(item.channel)}｜加入時間 ${escapeHtml(formatDateTime(item.added_at))}${item.photos?.length ? `｜照片 ${item.photos.length} 張` : ""}</p></div><div class="session-actions"><button type="button" data-edit="${item.id}">修改</button><button type="button" data-delete="${item.id}">刪除</button></div></article>`).join("");
+  $("#sessionList").innerHTML = session.map(item => `<article class="session-item"><div><h3>${escapeHtml(item.store_name)}</h3><p>${escapeHtml(item.channel === "QIAOSEN" ? "喬森分布確認" : item.channel)}｜加入時間 ${escapeHtml(formatDateTime(item.added_at))}${item.photos?.length ? `｜照片 ${item.photos.length} 張` : ""}</p></div><div class="session-actions"><button type="button" data-edit="${item.id}">修改</button><button type="button" data-delete="${item.id}">刪除</button></div></article>`).join("");
 
   $$('[data-edit]').forEach(button => button.addEventListener("click", () => {
     const item = getSession().find(entry => entry.id === button.dataset.edit);
     if (!item) return;
 
+    if (item.channel === "QIAOSEN") { void editQiaosen(item); return; }
     const sessionY27Id = text(item.update?.y27_store_id, "").trim();
     let store = sessionY27Id
       ? database.stores.find(entry => text(entry.y27_store_id, "").trim() === sessionY27Id)
@@ -1612,7 +1613,8 @@ function buildPendingPayload(session) {
     schema_version: "3.0",
     batch_id: `${date.replaceAll("-", "")}_mobile`,
     GT: session.filter(item => item.channel === "GT").map(item => cleanForExport(item.update)),
-    CVS: session.filter(item => item.channel === "CVS").map(item => cleanForExport(item.update))
+    CVS: session.filter(item => item.channel === "CVS").map(item => cleanForExport(item.update)),
+    ...(session.some(item => item.channel === "QIAOSEN") ? { QIAOSEN: session.filter(item => item.channel === "QIAOSEN").map(item => cleanForExport(item.update)) } : {})
   };
 }
 
@@ -2167,6 +2169,7 @@ async function initialize() {
 
   updateSessionCounts();
   installProductAnalysisModule();
+  installQiaosen();
 }
 
 $$(".home-action").forEach(button => button.addEventListener("click", () => {
@@ -2196,7 +2199,8 @@ $("#storeQuery").addEventListener("input", event => {
 
 $("#cancelUpdateButton").addEventListener("click", async () => {
   await cleanupUncommittedPhotoDraft();
-  showView("searchView", "查詢店家");
+  if ($("#updateChannel").value === "QIAOSEN") showView("qiaosenView", "喬森分布確認");
+  else showView("searchView", "查詢店家");
 });
 
 function sameSessionStore(entry, update, channel) {
@@ -2207,6 +2211,7 @@ function sameSessionStore(entry, update, channel) {
   const entryName = entry.update?.store_name || entry.store_name || "";
   const updateName = update.store_name || "";
 
+  if (channel === "QIAOSEN") return entry.update.qiaosen_row === update.qiaosen_row;
   if (channel === "GT") {
     const entryY27 = String(entry.update?.y27_store_id || "").trim();
     const updateY27 = String(update.y27_store_id || "").trim();
@@ -2238,7 +2243,7 @@ $("#visitUpdateForm").addEventListener("submit", async event => {
   event.preventDefault();
 
   const channel = $("#updateChannel").value;
-  const update = channel === "GT" ? collectGT() : collectCVS();
+  const update = channel === "QIAOSEN" ? collectQiaosen() : channel === "GT" ? collectGT() : collectCVS();
 
   if (!update.visit_date || !update.store_name) {
     return alert("巡店日期與店家名稱不可空白。");
@@ -2414,5 +2419,34 @@ $("#completeSessionButton").addEventListener("click", async () => {
 document.addEventListener("click", event => {
   if (!event.target.closest(".search-panel")) $("#suggestions").hidden = true;
 });
+
+
+let qiaosenData = null;
+async function loadQiaosen() {
+  if (!qiaosenData) { const r = await fetch('data/qiaosen_index.json', {cache:'no-store'}); if (!r.ok) throw Error('喬森索引載入失敗'); qiaosenData = await r.json(); }
+  return qiaosenData;
+}
+function installQiaosen() {
+  const btn=document.createElement('button'); btn.type='button'; btn.className='home-action'; btn.textContent='喬森分布確認';
+  $('[data-view="settingsView"]').before(btn);
+  const view=document.createElement('section'); view.id='qiaosenView'; view.className='view'; view.hidden=true;
+  view.innerHTML='<div class="search-panel"><label>店名、地址或負責人</label><input id="qSearch" type="search" placeholder="輸入關鍵字"></div><div id="qResults"></div>';
+  $('main').append(view);
+  btn.onclick=async()=>{try {await loadQiaosen(); showView('qiaosenView','喬森分布確認'); renderQiaosen();}catch(e){alert(e.message);}};
+  $('#qSearch').oninput=renderQiaosen;
+}
+function renderQiaosen(){
+ const q=normalize($('#qSearch').value); const matches=qiaosenData.stores.filter(s=>!q||normalize(s.store_name+' '+s.address+' '+s.owner).includes(q)).slice(0,60);
+ $('#qResults').innerHTML=matches.map(s=>`<div class="card"><h3>${escapeHtml(s.store_name)}</h3><p>${escapeHtml(s.address)}｜${escapeHtml(s.owner||'未分配')}${s.invalid?'｜無效標記 '+escapeHtml(s.invalid):''}</p><button class="update-launch" type="button" data-qrow="${s.row}">分布確認</button></div>`).join('');
+ $$('[data-qrow]').forEach(b=>b.onclick=()=>openQiaosen(qiaosenData.stores.find(s=>s.row===Number(b.dataset.qrow))));
+}
+async function editQiaosen(item){try{await loadQiaosen(); const s=qiaosenData.stores.find(s=>s.row===item.update.qiaosen_row&&s.store_name===item.store_name); if(!s)throw Error('店家索引已變更'); await openQiaosen(s,item);}catch(e){alert(e.message);}}
+async function openQiaosen(s,item=null){
+ await cleanupUncommittedPhotoDraft(); currentStore={...s,channel:'QIAOSEN'}; const u=item?.update||{};
+ $('#updateChannel').value='QIAOSEN'; $('#editingSessionId').value=item?.id||''; $('#updateStoreTitle').textContent=s.store_name+'｜喬森分布確認';
+ $('#updateFields').innerHTML=`<p>${escapeHtml(s.address)}｜${escapeHtml(s.owner||'未分配')}</p><label>巡店日期<input id="visit_date" type="date" required value="${escapeHtml(u.visit_date||localDateISO())}"></label><p>V：有陳列及分布；D：僅分布；未選：不更新；無：清除原值。</p><div id="qCounts"></div>`+qiaosenData.products.map((p,i)=>`<div class="form-field"><label>${escapeHtml(p)}</label><select data-qproduct="${i}">${[['','未選'],['V','V 陳列'],['D','D 分布'],['X','無']].map(([v,l])=>`<option value="${v}" ${u.qiaosen_products?.[p]===v?'selected':''}>${l}</option>`).join('')}</select></div>`).join('')+photoSectionHTML();
+ const count=()=>{$('#qCounts').textContent='陳列 '+$$('[data-qproduct]').filter(x=>x.value==='V').length+'｜分布 '+$$('[data-qproduct]').filter(x=>['V','D'].includes(x.value)).length;}; $$('[data-qproduct]').forEach(x=>x.onchange=count); count(); showView('updateView','喬森分布確認'); await preparePhotoDraft(item);
+}
+function collectQiaosen(){return {visit_date:$('#visit_date').value,store_name:currentStore.store_name,qiaosen_row:currentStore.row,address:currentStore.address,qiaosen_products:Object.fromEntries($$('[data-qproduct]').filter(x=>x.value).map(x=>[qiaosenData.products[Number(x.dataset.qproduct)],x.value]))};}
 
 initialize();
