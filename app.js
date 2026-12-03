@@ -2434,7 +2434,7 @@ document.addEventListener("click", event => {
 
 let qiaosenData = null;
 async function loadQiaosen() {
-  if (!qiaosenData) { const r = await fetch('data/qiaosen_index.json', {cache:'no-store'}); if (!r.ok) throw Error('喬森索引載入失敗'); qiaosenData = await r.json(); }
+  if (!qiaosenData) { const r = await fetch('data/qiaosen_index.json?v=20261203-v8', {cache:'no-store'}); if (!r.ok) throw Error('喬森索引載入失敗'); qiaosenData = await r.json(); }
   return qiaosenData;
 }
 function installQiaosen() {
