@@ -1,6 +1,8 @@
 "use strict";
 
 let database = null;
+let searchChannel = "GT";
+const searchTitle = () => searchChannel === "GT" ? "GT 店家查詢" : "CVS 店家查詢";
 let productCatalog = null;
 let currentStore = null;
 
@@ -654,7 +656,7 @@ function dedupeExactStoreMatches(stores) {
 
 function searchStores(query, limit = 15) {
   if (!database || !query.trim()) return [];
-  const ranked = database.stores.map(store => ({ store, score: scoreStore(query, store) }))
+  const ranked = database.stores.filter(store => searchChannel === "GT" ? store.channel === "GT" : store.channel !== "GT").map(store => ({ store, score: scoreStore(query, store) }))
     .filter(item => item.score > 0)
     .sort((a, b) => b.score - a.score || a.store.store_name.localeCompare(b.store.store_name));
   if (!ranked.length) return [];
@@ -941,6 +943,7 @@ function renderMatches(matches) {
   $("#emptyState").hidden = true;
   $("#results").hidden = false;
   if (!matches.length) {
+    if (searchChannel === "GT") { $("#results").innerHTML = `<div class="not-found"><strong>最新 GT 正式資料中未找到。</strong></div>`; return; }
     const query = $("#storeQuery").value.trim();
     $("#results").innerHTML = `<div class="not-found"><strong>最新正式資料中未找到。</strong><p>若這是尚未建立資料的 CVS 門市，可直接新增巡店。</p><button id="addNewCVSButton" class="add-cvs-button" type="button">新增 CVS 店家</button></div>`;
     $("#addNewCVSButton").addEventListener("click", () => openUpdate(createNewCVSStore(query)));
@@ -1659,7 +1662,7 @@ function installProductAnalysisModule() {
   const sessionAction = homeActions.querySelector('[data-view="sessionView"]');
   const settingsAction = homeActions.querySelector('[data-view="settingsView"]');
 
-  if (searchAction) searchAction.innerHTML = `<span style="display:flex;align-items:center;gap:12px;text-align:left"><span style="font-size:22px;line-height:1">🔍</span><span style="display:flex;flex-direction:column;align-items:flex-start;gap:3px"><strong>查詢店家</strong><small style="color:#111;font-size:.88em;font-weight:400">搜尋店家資訊、查看歷史紀錄</small></span></span>`;
+  if (searchAction) searchAction.innerHTML = `<span style="display:flex;align-items:center;gap:12px;text-align:left"><span style="font-size:22px;line-height:1">🔍</span><span style="display:flex;flex-direction:column;align-items:flex-start;gap:3px"><strong>GT 店家查詢</strong><small style="color:#111;font-size:.88em;font-weight:400">傳統通路店家資訊、Y27 簽約</small></span></span>`;
   if (sessionAction) sessionAction.innerHTML = `<span style="display:flex;align-items:center;gap:12px;text-align:left"><span style="font-size:22px;line-height:1">📅</span><span style="display:flex;flex-direction:column;align-items:flex-start;gap:3px"><strong>今日巡店</strong><small style="color:#111;font-size:.88em;font-weight:400">管理今日巡店名單與更新進度</small></span></span>`;
   entry.innerHTML = `<span style="display:flex;align-items:center;gap:12px;text-align:left"><span style="font-size:22px;line-height:1">📊</span><span style="display:flex;flex-direction:column;align-items:flex-start;gap:3px"><strong>CVS 銷售分析</strong><small style="color:#111;font-size:.88em;font-weight:400">分析 CVS 銷售數據與門市排行</small></span></span>`;
   if (settingsAction) settingsAction.innerHTML = `<span style="display:flex;align-items:center;gap:12px;text-align:left"><span style="font-size:22px;line-height:1">⚙️</span><span style="display:flex;flex-direction:column;align-items:flex-start;gap:3px"><strong>設定</strong><small style="color:#111;font-size:.88em;font-weight:400">使用者與系統設定</small></span></span>`;
@@ -2154,16 +2157,26 @@ async function initialize() {
   await recoverSessionIfNeeded();
 
   try {
-    const [storeResponse, productResponse] = await Promise.all([
-      fetch("data/stores_index.json?v=20261004-y27", { cache: "no-store" }),
-      fetch("data/product_catalog.json?v=20261004-y27", { cache: "no-store" })
+    const getJSON = async (name) => {
+      const response = await fetch(`data/${name}?v=20261215-v11`, {cache:"no-store"});
+      if (!response.ok) throw new Error(`${name} HTTP ${response.status}`);
+      return response.json();
+    };
+    const manifest = await getJSON("stores_index.json");
+    if (manifest.schema_version !== "11-split") throw new Error("請先完成 V11 索引發布");
+    const [gt,cvs,sales,catalog] = await Promise.all([
+      getJSON("gt_index.json"), getJSON("cvs_index.json"),
+      getJSON("cvs_sales_index.json"), getJSON("product_catalog.json")
     ]);
-
-    if (!storeResponse.ok) throw new Error(`stores_index.json HTTP ${storeResponse.status}`);
-    if (!productResponse.ok) throw new Error(`product_catalog.json HTTP ${productResponse.status}`);
-
-    database = await storeResponse.json();
-    productCatalog = await productResponse.json();
+    if (![gt,cvs,sales].every(p=>p.generated_at===manifest.generated_at)) throw new Error("索引版本不一致，請重新整理");
+    if (gt.stores.length!==manifest.gt_count || cvs.stores.length!==manifest.cvs_count || sales.store_count!==cvs.stores.length) throw new Error("索引筆數不一致");
+    const seenSales = new Set();
+    for (const [i,record] of sales.sales) {
+      if (!Number.isInteger(i) || i<0 || i>=cvs.stores.length || seenSales.has(i)) throw new Error("CVS 銷售索引異常");
+      seenSales.add(i); cvs.stores[i].cvs_sales = record;
+    }
+    database = {...manifest, stores:[...cvs.stores,...gt.stores]};
+    productCatalog = catalog;
 
     const generated = database.generated_at ? database.generated_at.replace("T", " ") : "—";
     $("#syncStatus").textContent = `正式索引：${database.store_count || database.stores.length} 家｜更新 ${generated}`;
@@ -2175,9 +2188,30 @@ async function initialize() {
   updateSessionCounts();
   installProductAnalysisModule();
   installQiaosen();
+  const gtButton = $('[data-view="searchView"]');
+  const cvsButton = document.createElement("button");
+  cvsButton.type = "button";
+  cvsButton.className = "home-action";
+  cvsButton.id = "cvsSearchEntry";
+  cvsButton.innerHTML = `<span style="display:flex;align-items:center;gap:12px;text-align:left"><span style="font-size:22px;line-height:1">🏪</span><span style="display:flex;flex-direction:column;align-items:flex-start;gap:3px"><strong>CVS 店家查詢</strong><small style="color:#111;font-size:.88em;font-weight:400">便利商店資訊、銷售紀錄及巡店</small></span></span>`;
+  gtButton.after(cvsButton);
+  cvsButton.addEventListener("click", () => openChannelSearch("CVS"));
+}
+
+function openChannelSearch(channel) {
+  searchChannel = channel;
+  currentStore = null;
+  $("#storeQuery").value = "";
+  $("#storeQuery").placeholder = channel === "GT" ? "輸入 GT 店家名稱" : "輸入 CVS 門市名稱";
+  $('label[for="storeQuery"]').textContent = channel === "GT" ? "GT 店家名稱" : "CVS 門市名稱";
+  $("#results").innerHTML = ""; $("#results").hidden = true;
+  $("#suggestions").innerHTML = ""; $("#suggestions").hidden = true;
+  $("#emptyState").hidden = false;
+  showView("searchView", searchTitle());
 }
 
 $$(".home-action").forEach(button => button.addEventListener("click", () => {
+  if (button.dataset.view === "searchView") { openChannelSearch("GT"); return; }
   const titles = { searchView: "查詢店家", sessionView: "今日巡店", settingsView: "使用者設定" };
   showView(button.dataset.view, titles[button.dataset.view]);
 }));
@@ -2205,7 +2239,7 @@ $("#storeQuery").addEventListener("input", event => {
 $("#cancelUpdateButton").addEventListener("click", async () => {
   await cleanupUncommittedPhotoDraft();
   if ($("#updateChannel").value === "QIAOSEN") showView("qiaosenView", "喬森分布確認");
-  else showView("searchView", "查詢店家");
+  else { searchChannel = $("#updateChannel").value === "GT" ? "GT" : "CVS"; showView("searchView", searchTitle()); }
 });
 
 function sameSessionStore(entry, update, channel) {
