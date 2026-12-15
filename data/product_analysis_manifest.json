@@ -1,138 +1,140 @@
 {
-  "generated_at": "2026-12-15T21:00:08",
+  "generated_at": "2026-12-15T21:33:32",
   "months": [
+    {
+      "month": "2026-10",
+      "file": "analytics/2026-10.json",
+      "store_count": 6903,
+      "product_count": 33,
+      "channels": [
+        "711",
+        "FM",
+        "HL"
+      ],
+      "md_codes": [
+        "CMD01",
+        "CMD02",
+        "CMD03",
+        "CMD04",
+        "CMD06",
+        "CMS01",
+        "HTM",
+        "SMD01",
+        "SMD02",
+        "SMD04",
+        "SMD05",
+        "SMD06",
+        "SMS01"
+      ],
+      "size_bytes": 701733
+    },
+    {
+      "month": "2026-09",
+      "file": "analytics/2026-09.json",
+      "store_count": 6903,
+      "product_count": 33,
+      "channels": [
+        "711",
+        "FM",
+        "HL"
+      ],
+      "md_codes": [
+        "CMD01",
+        "CMD02",
+        "CMD03",
+        "CMD04",
+        "CMD06",
+        "CMS01",
+        "HTM",
+        "SMD01",
+        "SMD02",
+        "SMD04",
+        "SMD05",
+        "SMD06",
+        "SMS01"
+      ],
+      "size_bytes": 700231
+    },
+    {
+      "month": "2026-08",
+      "file": "analytics/2026-08.json",
+      "store_count": 6903,
+      "product_count": 33,
+      "channels": [
+        "711",
+        "FM",
+        "HL"
+      ],
+      "md_codes": [
+        "CMD01",
+        "CMD02",
+        "CMD03",
+        "CMD04",
+        "CMD06",
+        "CMS01",
+        "HTM",
+        "SMD01",
+        "SMD02",
+        "SMD04",
+        "SMD05",
+        "SMD06",
+        "SMS01"
+      ],
+      "size_bytes": 700385
+    },
+    {
+      "month": "2026-07",
+      "file": "analytics/2026-07.json",
+      "store_count": 6903,
+      "product_count": 33,
+      "channels": [
+        "711",
+        "FM",
+        "HL"
+      ],
+      "md_codes": [
+        "CMD01",
+        "CMD02",
+        "CMD03",
+        "CMD04",
+        "CMD06",
+        "CMS01",
+        "HTM",
+        "SMD01",
+        "SMD02",
+        "SMD04",
+        "SMD05",
+        "SMD06",
+        "SMS01"
+      ],
+      "size_bytes": 699880
+    },
     {
       "month": "2026-06",
       "file": "analytics/2026-06.json",
-      "store_count": 2937,
-      "product_count": 31,
+      "store_count": 6903,
+      "product_count": 33,
       "channels": [
         "711",
         "FM",
         "HL"
       ],
       "md_codes": [
+        "CMD01",
+        "CMD02",
+        "CMD03",
+        "CMD04",
+        "CMD06",
+        "CMS01",
         "HTM",
         "SMD01",
         "SMD02",
-        "SMD03",
-        "SMD04",
-        "SMD05",
-        "SMD06",
-        "SMD98",
-        "SMS01"
-      ],
-      "size_bytes": 290179
-    },
-    {
-      "month": "2026-05",
-      "file": "analytics/2026-05.json",
-      "store_count": 2780,
-      "product_count": 29,
-      "channels": [
-        "711",
-        "FM",
-        "HL"
-      ],
-      "md_codes": [
-        "HTM",
-        "SMD01",
-        "SMD02",
-        "SMD03",
         "SMD04",
         "SMD05",
         "SMD06",
         "SMS01"
       ],
-      "size_bytes": 264941
-    },
-    {
-      "month": "2026-04",
-      "file": "analytics/2026-04.json",
-      "store_count": 2780,
-      "product_count": 29,
-      "channels": [
-        "711",
-        "FM",
-        "HL"
-      ],
-      "md_codes": [
-        "HTM",
-        "SMD01",
-        "SMD02",
-        "SMD03",
-        "SMD04",
-        "SMD05",
-        "SMD06",
-        "SMS01"
-      ],
-      "size_bytes": 264861
-    },
-    {
-      "month": "2026-03",
-      "file": "analytics/2026-03.json",
-      "store_count": 2780,
-      "product_count": 29,
-      "channels": [
-        "711",
-        "FM",
-        "HL"
-      ],
-      "md_codes": [
-        "HTM",
-        "SMD01",
-        "SMD02",
-        "SMD03",
-        "SMD04",
-        "SMD05",
-        "SMD06",
-        "SMS01"
-      ],
-      "size_bytes": 265454
-    },
-    {
-      "month": "2026-02",
-      "file": "analytics/2026-02.json",
-      "store_count": 2780,
-      "product_count": 29,
-      "channels": [
-        "711",
-        "FM",
-        "HL"
-      ],
-      "md_codes": [
-        "HTM",
-        "SMD01",
-        "SMD02",
-        "SMD03",
-        "SMD04",
-        "SMD05",
-        "SMD06",
-        "SMS01"
-      ],
-      "size_bytes": 264404
-    },
-    {
-      "month": "2026-01",
-      "file": "analytics/2026-01.json",
-      "store_count": 2780,
-      "product_count": 29,
-      "channels": [
-        "711",
-        "FM",
-        "HL"
-      ],
-      "md_codes": [
-        "HTM",
-        "SMD01",
-        "SMD02",
-        "SMD03",
-        "SMD04",
-        "SMD05",
-        "SMD06",
-        "SMS01"
-      ],
-      "size_bytes": 265960
+      "size_bytes": 697182
     }
   ]
 }
