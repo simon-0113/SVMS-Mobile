@@ -795,7 +795,7 @@ function renderCVSSales(store) {
   // 近 6 個月只顯示總銷售，月份依時間由舊到新，方便看趨勢。
   const trendKeys = allKeys.slice(0, 6).reverse();
   const trend = trendKeys.length
-    ? `<div class="cvs-sales-trend"><h4>📈 近6個月銷售趨勢</h4><div class="compact-info-list">${trendKeys.map(key => {
+    ? `<div class="cvs-sales-trend"><h4>📈 近${trendKeys.length}個月銷售趨勢</h4><div class="compact-info-list">${trendKeys.map(key => {
         const data = months[key] || {};
         const monthLabel = `${Number(key.slice(5, 7))}月`;
         return `<div class="compact-info-row"><span>${escapeHtml(monthLabel)}</span><strong>${escapeHtml(formatQty(data.total))}</strong></div>`;
