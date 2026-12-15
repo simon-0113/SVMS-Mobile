@@ -922,7 +922,6 @@ function renderCVS(store) {
     ? `<section class="section"><h3>巡店歷程</h3>${renderHistory(store.visit_history)}</section>`
     : "";
   return `<article class="card"><div class="card-head"><h2>${escapeHtml(text(store.channel))}／${escapeHtml(store.store_name)}</h2></div>
-    ${renderCampaign(store)}
     ${renderCVSSales(store)}
     <section class="section"><h3>門市資料</h3><div class="info-grid">${info("最近巡店日期", store.visit_date)}${info("小煙架", store.small_rack)}${info("LINE OA", store.line_oa)}${info("配合度", store.cooperation)}${info("客群", store.customer_group, true)}${info("備註", store.note, true)}</div></section>
     ${historySection}
