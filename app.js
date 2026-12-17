@@ -2524,7 +2524,7 @@ async function tvList(kind,force=false){
   do{const result=await tvAPI('list',{kind,...(cursor?{cursor}:{})},signal);if(!tvCurrent(e))throw new DOMException('Cancelled','AbortError');for(const f of result.entries||[])map.set(f.path.toLowerCase(),f);cursor=result.has_more?result.cursor:null;tvStatus(`讀取清單中：${map.size.toLocaleString()} 筆`);}while(cursor);
   const entries=[...map.values()];tvState.lists[kind]={entries,at:Date.now()};return entries;
 }
-function tvShell(title,html){tvRoot().innerHTML=`<div class="tv-panel"><div class="tv-title"><h2>${tvEsc(title)}</h2><button class="tv-btn" id="tvExit" type="button">鎖定</button></div>${html}<p id="tvStatus" class="tv-status" role="status" aria-live="polite"></p></div>`;$('#tvExit').onclick=()=>{tvState.key='';tvState.lists={};tvState.book=null;tvState.sheet=null;tvState.filtered=[];tvState.stack=[];tvOpenLogin();};}
+function tvShell(title,html){tvRoot().innerHTML=`<div class="tv-panel"><div class="tv-title"><h2>${tvEsc(title)}</h2></div>${html}<p id="tvStatus" class="tv-status" role="status" aria-live="polite"></p></div>`;}
 function tvNavigate(page,arg=null,push=true){
   tvCancel();if(push)tvState.stack.push({page:tvState.page,arg:tvState.arg});tvState.page=page;tvState.arg=arg;
   if(page!=='workbook'){tvState.book=null;tvState.sheet=null;}
