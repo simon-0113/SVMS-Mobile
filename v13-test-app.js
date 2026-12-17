@@ -2486,7 +2486,7 @@ async function tvList(kind,force=false){
   const cached=tvState.lists[kind];if(!force&&cached&&Date.now()-cached.at<60000)return cached.entries;
   const e=tvState.epoch,signal=tvState.controller.signal, map=new Map();let cursor=null;
   do{const result=await tvAPI('list',{kind,...(cursor?{cursor}:{})},signal);if(!tvCurrent(e))throw new DOMException('Cancelled','AbortError');for(const f of result.entries||[])map.set(f.path.toLowerCase(),f);cursor=result.has_more?result.cursor:null;tvStatus(`讀取清單中：${map.size.toLocaleString()} 筆`);}while(cursor);
-  const entries=[...map.values()];tvState.lists[kind]={entries,at:Date.now()};return entries;
+  const entries=[...map.values()].filter(f=>kind!=='master'||(f.path.split('/').length===5?/^Y27合約總表\.xlsx$/i.test(f.name):/_Y27合約總表\.xlsx$/i.test(f.name)));tvState.lists[kind]={entries,at:Date.now()};return entries;
 }
 function tvShell(title,html){tvRoot().innerHTML=`<div class="tv-panel"><div class="tv-title"><h2>${tvEsc(title)}</h2></div>${html}<p id="tvStatus" class="tv-status" role="status" aria-live="polite"></p></div>`;}
 function tvNavigate(page,arg=null,push=true){
@@ -2501,7 +2501,7 @@ function tvBack(){
   tvCancel();tvState.book=null;tvState.sheet=null;tvRoot().innerHTML='';showView('homeView','首頁');return true;
 }
 function tvMenu(){
-  tvShell('團隊資料中心',`<div class="tv-menu"><button class="tv-entry" data-tvgo="master"><strong>📄 Y27 合約總表</strong><small>網頁預覽、搜尋及 Excel 下載</small></button><button class="tv-entry" data-tvgo="people"><strong>📁 個人資料專區</strong><small>依人員查閱 Excel 表格</small></button><button class="tv-entry" data-tvgo="photos"><strong>📷 巡店照片相簿</strong><small>依使用者、日期、店名搜尋</small></button></div>`);$$('[data-tvgo]').forEach(b=>b.onclick=()=>tvNavigate(b.dataset.tvgo));
+  tvShell('團隊資料中心',`<div class="tv-menu"><button class="tv-entry" data-tvgo="master"><strong>📄 Y27 合約總表</strong><small>網頁預覽、搜尋及 Excel 下載</small></button><button class="tv-entry" data-tvgo="people"><strong>📁 個人資料專區</strong><small>依人員查閱 Y27 合約總表</small></button><button class="tv-entry" data-tvgo="photos"><strong>📷 巡店照片相簿</strong><small>依使用者、日期、店名搜尋</small></button></div>`);$$('[data-tvgo]').forEach(b=>b.onclick=()=>tvNavigate(b.dataset.tvgo));
 }
 async function tvFiles(mode,person){
   const e=tvState.epoch;tvShell(mode==='master'?'Y27 合約總表':mode==='people'?'個人資料專區':person,`<div class="tv-toolbar"><button class="tv-btn" id="tvRefresh" type="button">重新整理</button></div><div id="tvFileList"></div>`);
@@ -2594,6 +2594,18 @@ function installTeamView(){
 let v13User=null, v13Token='', v13Started=false;
 const V13_TOKEN_KEY='svms_v13_login_token';
 const v13APIBase=new URL('v13/',SVMS_UPLOAD_ENDPOINT);
+// Protect all same-origin data fetches, including the unchanged legacy sales patch.
+const v13NativeFetch=window.fetch.bind(window);
+window.fetch=async function(input,options){
+ const url=new URL(input instanceof Request?input.url:String(input),location.href);
+ if(url.origin!==location.origin || !url.pathname.startsWith('/data/'))return v13NativeFetch(input,options);
+ const h=new Headers(input instanceof Request?input.headers:undefined);
+ new Headers(options?.headers||{}).forEach((v,k)=>h.set(k,v));
+ h.set('Authorization','Bearer '+v13Token);
+ const r=await v13NativeFetch(input,{...options,headers:h,cache:'no-store',redirect:'error'});
+ if(r.status===401)v13Lock('登入已失效，請重新登入。巡店資料仍保留。');
+ return r;
+};
 function v13StoredToken(){try{return sessionStorage.getItem(V13_TOKEN_KEY)||localStorage.getItem(V13_TOKEN_KEY)||'';}catch{return '';}}
 function v13SaveToken(token,remember){sessionStorage.removeItem(V13_TOKEN_KEY);localStorage.removeItem(V13_TOKEN_KEY);(remember?localStorage:sessionStorage).setItem(V13_TOKEN_KEY,token);}
 function v13ForgetToken(){for(const s of [sessionStorage,localStorage]){try{if(s.getItem(V13_TOKEN_KEY)===v13Token)s.removeItem(V13_TOKEN_KEY);}catch{}}v13Token='';}
@@ -2615,7 +2627,7 @@ function v13Home(){
  const menu=$('#homeView .home-menu');
  if(v13User.role==='admin'){
   const b=document.createElement('button');b.type='button';b.className='home-action';b.id='v13AdminEntry';b.textContent='使用者管理';b.onclick=()=>{showView('v13AdminView','使用者管理');void v13AdminList();};menu.append(b);
-  const view=document.createElement('section');view.id='v13AdminView';view.className='view';view.hidden=true;view.innerHTML=`<div class="v13-panel"><h2>使用者管理</h2><p class="form-help">固定資料夾建立後不可修改。新增人員前，請核對既有 Team_View 資料夾及 Y27 合約負責人。</p><form id="v13Create" class="v13-form"><label>登入帳號<input name="username" required maxlength="64" autocomplete="off"></label><label>顯示名稱<input name="display_name" required maxlength="80"></label><label>固定資料夾<input name="folder_name" required maxlength="40" placeholder="例如 William Yang"></label><label>初始密碼（至少 12 字元）<input name="password" type="password" required minlength="12" maxlength="256" autocomplete="new-password"></label><button type="submit" class="v13-primary">新增一般使用者</button></form><p id="v13AdminStatus" role="status"></p><div id="v13Users"></div></div>`;$('main').append(view);
+  const view=document.createElement('section');view.id='v13AdminView';view.className='view';view.hidden=true;view.innerHTML=`<div class="v13-panel"><h2>使用者管理</h2><p class="form-help">固定資料夾建立後不可修改。新增人員前，請核對既有 Team_View 資料夾及 Y27 合約負責人。</p><form id="v13Create" class="v13-form"><label>登入帳號<input name="username" required maxlength="64" autocomplete="off"></label><label>顯示名稱<input name="display_name" required maxlength="80"></label><label>固定資料夾<input name="folder_name" required maxlength="40" placeholder="例如 William、小歐"></label><label>初始密碼（至少 12 字元）<input name="password" type="password" required minlength="12" maxlength="256" autocomplete="new-password"></label><button type="submit" class="v13-primary">新增一般使用者</button></form><p id="v13AdminStatus" role="status"></p><div id="v13Users"></div></div>`;$('main').append(view);
   $('#v13Create').onsubmit=async e=>{e.preventDefault();const f=e.currentTarget,b=f.querySelector('button');b.disabled=true;try{const d=Object.fromEntries(new FormData(f));if(!confirm(`新增 ${d.username}？固定資料夾：${d.folder_name}（建立後不可更改）`))return;await v13Request('admin/create',d);f.reset();await v13AdminList('新增成功。');}catch(err){$('#v13AdminStatus').textContent=err.message;}finally{b.disabled=false;}};
  }
  const logout=document.createElement('button');logout.type='button';logout.className='home-action';logout.id='v13Logout';logout.textContent='登出系統';menu.append(logout);logout.onclick=async()=>{
@@ -2649,7 +2661,7 @@ async function v13AdminList(message=''){
   }status.textContent=message||`共 ${data.users.length} 個帳號`;
  }catch(err){status.textContent=err.message;}
 }
-async function v13Enter(u){if(v13Started){location.reload();return;}v13SetAccount(u);v13Started=true;await initialize();v13Home();const s=document.createElement('script');s.src='sales_trial_patch.js';document.body.append(s);$('#v13Login').hidden=true;document.body.classList.add('v13-ready');}
+async function v13Enter(u){if(v13Started){location.reload();return;}v13SetAccount(u);v13Started=true;await initialize();if(!v13Token)return;v13Home();const s=document.createElement('script');s.src='sales_trial_patch.js';document.body.append(s);$('#v13Login').hidden=true;document.body.classList.add('v13-ready');}
 async function v13Boot(){
  const form=$('#v13LoginForm');form.onsubmit=async e=>{e.preventDefault();const b=$('#v13LoginButton');b.disabled=true;v13Message('驗證中…');try{const remember=$('#v13Remember').checked;const d=await v13Request('login',{username:$('#v13Username').value.trim(),password:$('#v13Password').value,remember},false);v13Token=d.token;v13SaveToken(v13Token,remember);$('#v13Password').value='';await v13Enter(d.user);}catch(err){v13Message(err.message);}finally{b.disabled=false;}};
  v13Token=v13StoredToken();if(!v13Token){v13Message('');return;}

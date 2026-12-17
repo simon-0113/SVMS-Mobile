@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#111827">
-  <title>SVMS Mobile V13 測試</title>
+  <title>SVMS Mobile V13</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="sales_trial_styles.css">
   <style>
@@ -20,7 +20,7 @@ body:not(.v13-ready) > .app-header,body:not(.v13-ready) > .app-shell{display:non
   </style>
 </head>
 <body>
-  <section id="v13Login"><p class="eyebrow dark">STORE VISIT MANAGEMENT SYSTEM</p><h1>SVMS MOBILE</h1><p>V13 帳號登入測試</p><form id="v13LoginForm" class="v13-form"><label>使用者帳號<input id="v13Username" required maxlength="64" autocomplete="username"></label><label>使用者密碼<input id="v13Password" type="password" required maxlength="256" autocomplete="current-password"></label><label class="v13-remember"><input id="v13Remember" type="checkbox" checked>記住登入狀態（30 天）</label><button id="v13LoginButton" class="v13-primary" type="submit">登入系統</button></form><p id="v13LoginMessage" role="status">確認登入狀態…</p><p id="v13TrialNotice">測試入口：V12 原有今日巡店資料不會搬移至此，請先在原系統完成上傳。不要為了測試上傳虛構巡店資料。</p></section>
+  <section id="v13Login"><p class="eyebrow dark">STORE VISIT MANAGEMENT SYSTEM</p><h1>SVMS MOBILE</h1><p>V13 帳號登入</p><form id="v13LoginForm" class="v13-form"><label>使用者帳號<input id="v13Username" required maxlength="64" autocomplete="username"></label><label>使用者密碼<input id="v13Password" type="password" required maxlength="256" autocomplete="current-password"></label><label class="v13-remember"><input id="v13Remember" type="checkbox" checked>記住登入狀態（30 天）</label><button id="v13LoginButton" class="v13-primary" type="submit">登入系統</button></form><p id="v13LoginMessage" role="status">確認登入狀態…</p><p id="v13TrialNotice">V13 新版入口。舊版未上傳巡店請先回原網站完成上傳；勿重複登錄。</p></section>
   <header class="app-header">
     <button id="backButton" class="header-back" type="button" hidden>返回</button>
     <div>
@@ -99,6 +99,6 @@ body:not(.v13-ready) > .app-header,body:not(.v13-ready) > .app-shell{display:non
     </section>
   </main>
 
-  <script src="v13-test-app.js?v=20261217-step7-delete"></script>
+  <script src="v13-test-app.js?v=20261218-v13-transition"></script>
 </body>
 </html>
