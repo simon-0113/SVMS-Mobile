@@ -2636,6 +2636,14 @@ async function v13AdminList(message=''){
     const editor=document.createElement('form');editor.className='v13-form';editor.hidden=true;card.append(row,editor);
     const edit=(reset)=>{editor.replaceChildren();editor.hidden=false;const label=document.createElement('label');label.textContent=reset?'新密碼（至少 12 字元）':'新顯示名稱';const inp=document.createElement('input');inp.required=true;inp.type=reset?'password':'text';inp.autocomplete=reset?'new-password':'off';inp.maxLength=reset?256:80;if(reset)inp.minLength=12;else inp.value=u.display_name;label.append(inp);const submit=document.createElement('button');submit.type='submit';submit.textContent='確認';submit.className='v13-primary';const cancel=document.createElement('button');cancel.type='button';cancel.textContent='取消';cancel.className='v13-secondary';cancel.onclick=()=>{editor.hidden=true;editor.replaceChildren();};editor.append(label,submit,cancel);editor.onsubmit=async e=>{e.preventDefault();if(reset&&!confirm('重設密碼將撤銷該帳號所有登入授權，確定？'))return;submit.disabled=true;await apply(reset?'admin/reset':'admin/display',reset?{password:inp.value}:{display_name:inp.value.trim()},reset?'密碼已重設。':'顯示名稱已更新。');inp.value='';submit.disabled=false;};inp.focus();};
     btn('重設密碼',()=>edit(true));btn('修改顯示名稱',()=>edit(false));
+    const del=btn('刪除帳號',async()=>{
+      if(!confirm(`確定永久刪除帳號 ${u.username}？\n登入授權將失效。Dropbox 個人資料夾、Excel、照片及 Master 不會刪除。\n請先確認該使用者已完成上傳或下載備援；舊帳號的本機暫存不會自動轉移。`))return;
+      const typed=prompt(`再次確認：請輸入完整登入帳號 ${u.username}`);
+      if(typed===null)return;
+      if(typed!==u.username){status.textContent='確認帳號名稱不符，未刪除。';return;}
+      del.disabled=true;
+      try{await apply('admin/delete',{confirm_username:typed},'帳號已刪除，工作資料保留。');}finally{del.disabled=false;}
+    });del.classList.add('v13-danger');
    }
    host.append(card);
   }status.textContent=message||`共 ${data.users.length} 個帳號`;
