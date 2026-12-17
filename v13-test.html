@@ -17,13 +17,10 @@ body:has(#teamView:not([hidden])) .header-back{flex-shrink:0;white-space:nowrap}
 /* V13 isolated login and account management */
 body:not(.v13-ready) > .app-header,body:not(.v13-ready) > .app-shell{display:none!important}#v13Login[hidden],.v13-form[hidden]{display:none!important}#v13Login{max-width:440px;margin:8vh auto 24px;padding:24px;background:#fff;border:1px solid #e5e7eb;border-radius:16px;width:calc(100% - 24px)}#v13Login h1{margin:0;font-size:26px}#v13Login p{line-height:1.5}#v13Login .v13-form,.v13-form{display:grid;gap:12px}.v13-form label{display:grid;gap:5px;font-size:14px;font-weight:650}.v13-form input:not([type=checkbox]){padding:12px;border:1px solid #d1d5db;border-radius:9px;background:#f9fafb;min-width:0;width:100%;font:inherit}.v13-form label.v13-remember{display:flex;align-items:center;gap:8px}.v13-primary,.v13-secondary{padding:11px 14px;border:1px solid #d1d5db;border-radius:9px;font-weight:700;background:#fff;color:#111827;cursor:pointer}.v13-primary{background:#111827;color:#fff;border-color:#111827}.v13-primary:disabled,.v13-secondary:disabled{opacity:.5}.v13-panel{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:16px}.v13-user-card{border:1px solid #e5e7eb;border-radius:10px;padding:12px;margin-top:10px;overflow-wrap:anywhere}.v13-user-card p{font-size:13px;color:#64748b;margin:5px 0 10px}.v13-admin-actions{display:flex;flex-wrap:wrap;gap:6px}.v13-user-card form{margin-top:12px}#v13LoginMessage,#v13AdminStatus{font-size:13px;color:#475569;overflow-wrap:anywhere}#v13Identity{margin:8px 0 0;font-size:13px}#v13TrialNotice{font-size:12px;color:#475569;background:#f8fafc;border:1px solid #d1d5db;border-radius:8px;padding:10px}
   .v13-secondary.v13-danger{color:#b91c1c;border-color:#dc2626;background:#fff5f5}
-  
-/* Temporary V12 recovery links; remove at cutover. */
-.v13-legacy-recovery{margin:16px 0 0;padding:12px;border:1px solid #d97706;border-radius:10px;background:#fffbeb;color:#78350f;text-align:center;line-height:1.5}.v13-legacy-recovery a{display:block;padding:10px 6px;color:#92400e;font-weight:700;text-decoration:underline;overflow-wrap:anywhere}.v13-legacy-recovery small{display:block;font-size:13px;color:#78350f}
   </style>
 </head>
 <body>
-  <section id="v13Login"><p class="eyebrow dark">STORE VISIT MANAGEMENT SYSTEM</p><h1>SVMS MOBILE</h1><p>V13 帳號登入</p><form id="v13LoginForm" class="v13-form"><label>使用者帳號<input id="v13Username" required maxlength="64" autocomplete="username"></label><label>使用者密碼<input id="v13Password" type="password" required maxlength="256" autocomplete="current-password"></label><label class="v13-remember"><input id="v13Remember" type="checkbox" checked>記住登入狀態（30 天）</label><button id="v13LoginButton" class="v13-primary" type="submit">登入系統</button></form><p id="v13LoginMessage" role="status">確認登入狀態…</p><p id="v13TrialNotice">V13 新版入口。舊版未上傳巡店請使用下方舊版入口；勿重複登錄。</p><div class="v13-legacy-recovery" id="v13LegacyLogin"><a href="/v12-legacy">返回 V12.1 舊版－完成資料上傳</a><small>請使用原本的裝置及瀏覽器。僅供處理舊版未上傳紀錄及照片，勿重複登錄。</small></div></section>
+  <section id="v13Login"><p class="eyebrow dark">STORE VISIT MANAGEMENT SYSTEM</p><h1>SVMS MOBILE</h1><p>V13 帳號登入</p><form id="v13LoginForm" class="v13-form"><label>使用者帳號<input id="v13Username" required maxlength="64" autocomplete="username"></label><label>使用者密碼<input id="v13Password" type="password" required maxlength="256" autocomplete="current-password"></label><label class="v13-remember"><input id="v13Remember" type="checkbox" checked>記住登入狀態（30 天）</label><button id="v13LoginButton" class="v13-primary" type="submit">登入系統</button></form><p id="v13LoginMessage" role="status">確認登入狀態…</p><p id="v13TrialNotice">V13 新版入口。舊版未上傳巡店請先回原網站完成上傳；勿重複登錄。</p></section>
   <header class="app-header">
     <button id="backButton" class="header-back" type="button" hidden>返回</button>
     <div>
@@ -44,7 +41,6 @@ body:not(.v13-ready) > .app-header,body:not(.v13-ready) > .app-shell{display:non
         </button>
 
       </div>
-      <div class="v13-legacy-recovery" id="v13LegacyHome"><a href="/v12-legacy">返回 V12.1 舊版－完成資料上傳</a><small>請使用原本的裝置及瀏覽器。僅供處理舊版未上傳紀錄及照片，勿重複登錄。</small></div>
     </section>
 
     <section id="searchView" class="view" hidden>
