@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111827">
+  <title>SVMS Mobile V13 測試</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="sales_trial_styles.css">
+  <style>
+.q-results{display:grid;gap:12px}.q-store{padding:16px}.q-store h3{font-size:18px;margin:0 0 8px}.q-store p{font-size:14px;color:#596579;margin:0 0 6px;overflow-wrap:anywhere}.q-store .update-launch{margin-top:8px}.q-address{font-size:14px;color:#596579}.q-counts{display:flex;gap:12px;margin:14px 0}.q-counts span{flex:1;text-align:center;background:#f3f6fa;border-radius:10px;padding:12px;font-size:14px}.q-counts strong{display:block;font-size:24px;color:#176b50}.q-counts span+span strong{color:#2865a5}.q-table{border:1px solid #e5e7eb;border-radius:12px;overflow:hidden}.q-product{display:grid;grid-template-columns:minmax(0,1fr) 48px 48px;gap:10px;align-items:center;padding:10px 12px;border-top:1px solid #e5e7eb}.q-heading{background:#f3f4f6;border-top:0;font-weight:700}.q-heading span:not(:first-child){text-align:center}.q-name{font-size:17px;font-weight:650;overflow-wrap:anywhere}.q-mark{height:48px;width:48px;border:1px solid #aab4c0;border-radius:9px;background:#fff;color:#475569;font-weight:700}.q-mark[aria-pressed=true]{background:#20865e;color:white;border-color:#20865e}.q-mark[data-qmark=D][aria-pressed=true]{background:#397bc1;border-color:#397bc1}.q-clear{display:block;font-size:11px;font-weight:400;border:0;background:transparent;color:#64748b;padding:4px 0;text-decoration:underline}.q-clear[aria-pressed=true]{color:#b42318}.q-update{margin-bottom:16px}#qSearch{min-width:0}
+/* V12 Team View: scoped styles, existing layout unchanged */
+body:has(#teamView:not([hidden])) .header-back{flex-shrink:0;white-space:nowrap}
+#teamView [hidden]{display:none!important}#teamView .tv-panel{padding:16px;background:#fff;border:1px solid #e5e7eb;border-radius:14px;min-width:0}#teamView .tv-title{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}#teamView .tv-title h2{font-size:20px;margin:0;overflow-wrap:anywhere}#teamView .tv-menu,#tvFileList{display:grid;gap:10px}#teamView .tv-entry,#teamView .tv-file{width:100%;padding:14px;border:1px solid #dce2e8;border-radius:12px;background:#fff;text-align:left;color:#111827;overflow-wrap:anywhere}#teamView .tv-entry strong,#teamView .tv-entry small,#teamView .tv-file strong,#teamView .tv-file small{display:block}#teamView small,#teamView .tv-hint,#teamView .tv-status{color:#64748b;font-size:13px;line-height:1.5}#teamView .tv-entry small,#teamView .tv-file small{margin-top:5px}#teamView .tv-status{margin:12px 0 0}#teamView .tv-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0}#teamView .tv-btn,#teamView .tv-primary{padding:10px 13px;min-height:42px;border:1px solid #dce2e8;border-radius:9px;background:#fff;color:#111827;font-weight:650;cursor:pointer}#teamView .tv-primary{background:#374151;color:#fff;border-color:#374151}#teamView button:disabled{opacity:.45;cursor:default}#teamView input,#teamView select{width:100%;min-width:0;padding:10px;border:1px solid #dce2e8;border-radius:9px;background:#f9fafb;color:#111827}#tvLogin{display:grid;gap:10px}#teamView .tv-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#teamView .tv-filters label{font-size:13px;color:#475569;display:grid;gap:4px}#teamView .tv-table-wrap{overflow:auto;max-height:65vh;min-width:0;border:1px solid #dce2e8;overscroll-behavior:contain}#teamView .tv-table{border-collapse:separate;border-spacing:0;font-size:13px;width:max-content;min-width:100%;color:#111827}#teamView .tv-table th,#teamView .tv-table td{border-bottom:1px solid #dce2e8;border-right:1px solid #dce2e8;padding:8px 10px;min-width:72px;max-width:300px;white-space:pre-wrap;overflow-wrap:anywhere;vertical-align:top;text-align:left}#teamView .tv-table thead{position:sticky;top:0;background:#e8edf4;z-index:2}#teamView .tv-table th{background:#e8edf4}#teamView .tv-table tbody tr:nth-child(even){background:#f8fafc}#teamView .tv-table .tv-rowno{min-width:44px;color:#64748b;background:#f1f5f9}#teamView .tv-photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}#teamView .tv-photo{display:flex;flex-direction:column;min-width:0;gap:5px;text-align:left;padding:0 0 8px;background:#fff;border:1px solid #dce2e8;border-radius:10px;overflow:hidden;color:#111827}#teamView .tv-photo strong,#teamView .tv-photo small{padding:0 8px;overflow-wrap:anywhere;font-size:12px}#teamView .tv-thumb{width:100%;aspect-ratio:4/3;background:#f1f5f9;display:flex;align-items:center;justify-content:center;font-size:12px;color:#64748b}#teamView .tv-thumb img{width:100%;height:100%;object-fit:contain}#teamView .tv-lightbox{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.8);padding:12px;display:flex;align-items:center;justify-content:center}#teamView .tv-lightbox-inner{width:min(800px,100%);max-height:95vh;overflow:auto;background:#fff;border-radius:12px;padding:14px;overflow-wrap:anywhere}#tvFullPhoto{display:block;max-width:100%;max-height:65vh;margin:auto;object-fit:contain}#tvFullPhoto:not([src]){display:none}@media(max-width:560px){#teamView .tv-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#teamView .tv-panel{padding:12px}#teamView .tv-filters label:first-child{grid-column:1/-1}}
+
+
+/* V13 isolated login and account management */
+body:not(.v13-ready) > .app-header,body:not(.v13-ready) > .app-shell{display:none!important}#v13Login[hidden],.v13-form[hidden]{display:none!important}#v13Login{max-width:440px;margin:8vh auto 24px;padding:24px;background:#fff;border:1px solid #e5e7eb;border-radius:16px;width:calc(100% - 24px)}#v13Login h1{margin:0;font-size:26px}#v13Login p{line-height:1.5}#v13Login .v13-form,.v13-form{display:grid;gap:12px}.v13-form label{display:grid;gap:5px;font-size:14px;font-weight:650}.v13-form input:not([type=checkbox]){padding:12px;border:1px solid #d1d5db;border-radius:9px;background:#f9fafb;min-width:0;width:100%;font:inherit}.v13-form label.v13-remember{display:flex;align-items:center;gap:8px}.v13-primary,.v13-secondary{padding:11px 14px;border:1px solid #d1d5db;border-radius:9px;font-weight:700;background:#fff;color:#111827;cursor:pointer}.v13-primary{background:#111827;color:#fff;border-color:#111827}.v13-primary:disabled,.v13-secondary:disabled{opacity:.5}.v13-panel{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:16px}.v13-user-card{border:1px solid #e5e7eb;border-radius:10px;padding:12px;margin-top:10px;overflow-wrap:anywhere}.v13-user-card p{font-size:13px;color:#64748b;margin:5px 0 10px}.v13-admin-actions{display:flex;flex-wrap:wrap;gap:6px}.v13-user-card form{margin-top:12px}#v13LoginMessage,#v13AdminStatus{font-size:13px;color:#475569;overflow-wrap:anywhere}#v13Identity{margin:8px 0 0;font-size:13px}#v13TrialNotice{font-size:12px;color:#475569;background:#f8fafc;border:1px solid #d1d5db;border-radius:8px;padding:10px}
+  </style>
+</head>
+<body>
+  <section id="v13Login"><p class="eyebrow dark">STORE VISIT MANAGEMENT SYSTEM</p><h1>SVMS MOBILE</h1><p>V13 帳號登入測試</p><form id="v13LoginForm" class="v13-form"><label>使用者帳號<input id="v13Username" required maxlength="64" autocomplete="username"></label><label>使用者密碼<input id="v13Password" type="password" required maxlength="256" autocomplete="current-password"></label><label class="v13-remember"><input id="v13Remember" type="checkbox" checked>記住登入狀態（30 天）</label><button id="v13LoginButton" class="v13-primary" type="submit">登入系統</button></form><p id="v13LoginMessage" role="status">確認登入狀態…</p><p id="v13TrialNotice">測試入口：V12 原有今日巡店資料不會搬移至此，請先在原系統完成上傳。不要為了測試上傳虛構巡店資料。</p></section>
+  <header class="app-header">
+    <button id="backButton" class="header-back" type="button" hidden>返回</button>
+    <div>
+      <p class="eyebrow">SVMS MOBILE</p>
+      <h1 id="pageTitle">首頁</h1>
+      <p id="v13Identity"></p>
+      <p id="syncStatus" class="sync-status">載入正式索引中…</p>
+    </div>
+  </header>
+
+  <main class="app-shell">
+    <section id="homeView" class="view">
+      <div class="home-menu">
+        <button class="home-action" data-view="searchView" type="button">GT 店家查詢</button>
+        <button class="home-action" data-view="sessionView" type="button">
+          今日巡店
+          <span id="homeSessionCount" class="count-badge">0</span>
+        </button>
+
+      </div>
+    </section>
+
+    <section id="searchView" class="view" hidden>
+      <section class="search-panel" aria-label="店家搜尋">
+        <label for="storeQuery">店名或門市名稱</label>
+        <div class="search-row">
+          <input id="storeQuery" type="search" autocomplete="off" placeholder="例如：天興菸酒、711勵志門市">
+          <button id="searchButton" type="button">查詢</button>
+        </div>
+        <div id="suggestions" class="suggestions" hidden></div>
+      </section>
+
+      <section id="emptyState" class="empty-state">
+        <h2>輸入店名開始查詢</h2>
+        <p>資料來自 GT／CVS 正式索引。</p>
+      </section>
+      <section id="results" class="results" hidden></section>
+    </section>
+
+    <section id="updateView" class="view" hidden>
+      <section class="update-panel">
+        <div class="update-head">
+          <div>
+            <p class="eyebrow dark">VISIT UPDATE</p>
+            <h2 id="updateStoreTitle">巡店更新</h2>
+          </div>
+        </div>
+        <form id="visitUpdateForm">
+          <input id="updateChannel" type="hidden">
+          <input id="editingSessionId" type="hidden">
+          <div id="updateFields"></div>
+          <div class="form-actions">
+            <button id="cancelUpdateButton" class="secondary-button" type="button">取消</button>
+            <button id="addToSessionButton" type="submit">加入今日巡店</button>
+          </div>
+        </form>
+      </section>
+    </section>
+
+    <section id="sessionView" class="view" hidden>
+      <section class="session-panel">
+        <div class="session-head">
+          <div>
+            <p class="eyebrow dark">TODAY SESSION</p>
+            <h2>今日巡店</h2>
+          </div>
+          <span id="sessionCount" class="count-badge">0</span>
+        </div>
+        <div id="sessionEmpty" class="empty-state compact">
+          <h2>尚無巡店資料</h2>
+          <p>從店家資訊卡開始巡店更新。</p>
+        </div>
+        <div id="sessionList" class="session-list"></div>
+        <button id="completeSessionButton" class="primary-wide" type="button" disabled>完成今日巡店</button>
+      </section>
+    </section>
+  </main>
+
+  <script src="v13-test-app.js?v=20261217-step6"></script>
+</body>
+</html>
