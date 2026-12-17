@@ -6,14 +6,15 @@ const searchTitle = () => searchChannel === "GT" ? "GT 店家查詢" : "CVS 店�
 let productCatalog = null;
 let currentStore = null;
 
-let SESSION_KEY = "svms_mobile_today_session_v2";
-let SESSION_BACKUP_KEY = "svms_mobile_today_session_v2_backup";
-let SESSION_DB_NAME = "svms_mobile_session_backup";
+const SESSION_KEY = "svms_mobile_today_session_v2";
+const SESSION_BACKUP_KEY = "svms_mobile_today_session_v2_backup";
+const SESSION_DB_NAME = "svms_mobile_session_backup";
 const SESSION_DB_STORE = "session";
 const SESSION_DB_RECORD = "today_session";
-let LAST_UPLOAD_SIGNATURE_KEY = "svms_mobile_last_uploaded_signature_v1";
-let UPLOADED_PHOTO_IDS_KEY = "svms_mobile_uploaded_photo_ids_v1";
+const LAST_UPLOAD_SIGNATURE_KEY = "svms_mobile_last_uploaded_signature_v1";
+const UPLOADED_PHOTO_IDS_KEY = "svms_mobile_uploaded_photo_ids_v1";
 
+const SVMS_USER_NAME_KEY = "svms_mobile_user_name_v1";
 const SVMS_UPLOAD_ENDPOINT = "https://svms-team-upload.t0926400467.workers.dev/";
 
 const PHOTO_DB_STORE = "photos";
@@ -30,7 +31,13 @@ const $$ = selector => [...document.querySelectorAll(selector)];
 const text = (value, fallback = "—") => value === null || value === undefined || value === "" ? fallback : String(value);
 const escapeHtml = value => text(value, "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
-function getSvmsUserName() { return v13User?.folder_name || ""; }
+function getSvmsUserName() {
+  return (localStorage.getItem(SVMS_USER_NAME_KEY) || "").trim();
+}
+
+function saveSvmsUserName(name) {
+  localStorage.setItem(SVMS_USER_NAME_KEY, String(name || "").trim());
+}
 
 function safeFilePart(value) {
   return String(value || "")
@@ -50,7 +57,8 @@ async function uploadTeamPending(payload) {
   const userName = getSvmsUserName();
 
   if (!userName) {
-    alert("請先登入系統。");
+    alert("請先到「設定」輸入個人名稱並儲存。");
+    showView("settingsView", "使用者設定");
     return false;
   }
 
@@ -68,7 +76,7 @@ async function uploadTeamPending(payload) {
   };
 
   try {
-    const response = await v13UploadFetch({
+    const response = await fetch(SVMS_UPLOAD_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -385,7 +393,7 @@ async function uploadVisitPhoto(userName, sessionItem, photoMeta) {
   formData.append("photo_note", (sessionItem.channel === "QIAOSEN" ? "喬森分布確認_" : "") + (photoMeta.note || ""));
   formData.append("photo", record.blob, `${photoMeta.id}.jpg`);
 
-  const response = await v13UploadFetch({
+  const response = await fetch(SVMS_UPLOAD_ENDPOINT, {
     method: "POST",
     body: formData
   });
@@ -662,6 +670,30 @@ function showView(id, title) {
   $("#pageTitle").textContent = title;
   $("#backButton").hidden = id === "homeView";
   if (id === "sessionView") renderSession();
+
+  if (id === "settingsView") {
+    const host = $("#settingsView");
+    if (host) {
+      const currentName = getSvmsUserName();
+      host.innerHTML = `
+        <div class="card">
+          <h2>使用者設定</h2>
+          <div class="form-field full">
+            <label for="svmsUserName">個人名稱</label>
+            <input id="svmsUserName" type="text" maxlength="40" placeholder="例如：Eric" value="${escapeHtml(currentName)}">
+          </div>
+          <button id="saveSvmsUserNameButton" class="update-launch" type="button">儲存</button>
+          <p class="form-help">只需設定一次，之後上傳巡店更新會自動帶入此名稱。</p>
+        </div>`;
+
+      $("#saveSvmsUserNameButton").addEventListener("click", () => {
+        const name = $("#svmsUserName").value.trim();
+        if (!name) return alert("請輸入個人名稱。");
+        saveSvmsUserName(name);
+        alert(`已儲存使用者名稱：${name}`);
+      });
+    }
+  }
 
   if (id === "searchView") {
     setTimeout(() => {
@@ -1473,7 +1505,8 @@ function renderSession() {
 
       const userName = getSvmsUserName();
       if (!userName) {
-        alert("請先登入系統。");
+        alert("請先到「設定」輸入個人名稱並儲存。");
+        showView("settingsView", "使用者設定");
         return;
       }
 
@@ -1627,12 +1660,14 @@ function installProductAnalysisModule() {
   const homeActions = homeButton.parentElement;
   const searchAction = homeActions.querySelector('[data-view="searchView"]');
   const sessionAction = homeActions.querySelector('[data-view="sessionView"]');
+  const settingsAction = homeActions.querySelector('[data-view="settingsView"]');
 
   if (searchAction) searchAction.innerHTML = `<span style="display:flex;align-items:center;gap:12px;text-align:left"><span style="font-size:22px;line-height:1">🔍</span><span style="display:flex;flex-direction:column;align-items:flex-start;gap:3px"><strong>GT 店家查詢</strong><small style="color:#111;font-size:.88em;font-weight:400">傳統通路店家資訊、Y27 簽約</small></span></span>`;
   if (sessionAction) sessionAction.innerHTML = `<span style="display:flex;align-items:center;gap:12px;text-align:left"><span style="font-size:22px;line-height:1">📅</span><span style="display:flex;flex-direction:column;align-items:flex-start;gap:3px"><strong>今日巡店</strong><small style="color:#111;font-size:.88em;font-weight:400">管理今日巡店名單與更新進度</small></span></span>`;
   entry.innerHTML = `<span style="display:flex;align-items:center;gap:12px;text-align:left"><span style="font-size:22px;line-height:1">📊</span><span style="display:flex;flex-direction:column;align-items:flex-start;gap:3px"><strong>CVS 銷售分析</strong><small style="color:#111;font-size:.88em;font-weight:400">分析 CVS 銷售數據與門市排行</small></span></span>`;
+  if (settingsAction) settingsAction.innerHTML = `<span style="display:flex;align-items:center;gap:12px;text-align:left"><span style="font-size:22px;line-height:1">⚙️</span><span style="display:flex;flex-direction:column;align-items:flex-start;gap:3px"><strong>設定</strong><small style="color:#111;font-size:.88em;font-weight:400">使用者與系統設定</small></span></span>`;
 
-  [searchAction, sessionAction, entry].filter(Boolean).forEach(action => homeActions.appendChild(action));
+  [searchAction, sessionAction, entry, settingsAction].filter(Boolean).forEach(action => homeActions.appendChild(action));
 
   const view = document.createElement("section");
   view.id = "productAnalysisView";
@@ -2178,7 +2213,7 @@ function openChannelSearch(channel) {
 
 $$(".home-action").forEach(button => button.addEventListener("click", () => {
   if (button.dataset.view === "searchView") { openChannelSearch("GT"); return; }
-  const titles = { searchView: "查詢店家", sessionView: "今日巡店" };
+  const titles = { searchView: "查詢店家", sessionView: "今日巡店", settingsView: "使用者設定" };
   showView(button.dataset.view, titles[button.dataset.view]);
 }));
 
@@ -2358,7 +2393,8 @@ $("#completeSessionButton").addEventListener("click", async () => {
 
   const userName = getSvmsUserName();
   if (!userName) {
-    alert("請先登入系統。");
+    alert("請先到「設定」輸入個人名稱並儲存。");
+    showView("settingsView", "使用者設定");
     return;
   }
 
@@ -2463,7 +2499,7 @@ async function openQiaosen(s,item=null){
 function collectQiaosen(){return {visit_date:$('#visit_date').value,store_name:currentStore.store_name,qiaosen_row:currentStore.row,address:currentStore.address,...($('#qClearNote').checked ? {qiaosen_clear_note:true} : ($('#qNote').value.trim() && $('#qNote').value.trim()!==String(currentStore.note??'').trim() ? {qiaosen_note:$('#qNote').value.trim()} : {})),qiaosen_products:Object.fromEntries($$('[data-qproduct]').filter(x=>x.value).map(x=>[qiaosenData.products[Number(x.dataset.qproduct)],x.value]))};}
 
 // ===== SVMS V12 Team View (read-only, on-demand, no external libraries) =====
-const tvState={page:'menu',stack:[],lists:{},epoch:0,urls:[],controller:null,book:null,sheet:null,photoIndex:0,photoPage:0,photoPerson:'',photoQuery:'',photoFrom:'',photoTo:'',photoSort:'new',filtered:[]};
+const tvState={key:'',page:'menu',stack:[],lists:{},epoch:0,urls:[],controller:null,book:null,sheet:null,photoIndex:0,photoPage:0,photoPerson:'',photoQuery:'',photoFrom:'',photoTo:'',photoSort:'new',filtered:[]};
 const tvRoot=()=>$('#teamViewBody');
 const tvEsc=v=>escapeHtml(v??'');
 function tvRevoke(){for(const u of tvState.urls)URL.revokeObjectURL(u);tvState.urls=[];}
@@ -2478,15 +2514,15 @@ const tvNorm=s=>String(s??'').normalize('NFKC').toLowerCase().replace(/[\s_\-－
 function tvSize(n){return n>=1048576?`${(n/1048576).toFixed(1)} MB`:`${Math.max(1,Math.round(n/1024))} KB`;}
 function tvDownload(blob,name){const a=document.createElement('a');const u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);}
 async function tvAPI(route,body,signal=tvState.controller?.signal){
-  const res=await fetch(new URL('team-view/'+route,v13APIBase),{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+v13Token},body:JSON.stringify(body||{}),signal,cache:'no-store'});
-  if(!res.ok){const j=await res.json().catch(()=>({}));if(res.status===401)v13Lock('登入已失效，請重新登入。');throw Error(j.error||`HTTP ${res.status}`);}
+  const res=await fetch(new URL('team-view/'+route,SVMS_UPLOAD_ENDPOINT),{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tvState.key},body:JSON.stringify(body||{}),signal,cache:'no-store'});
+  if(!res.ok){const j=await res.json().catch(()=>({}));if(res.status===401)tvState.key='';throw Error(j.error||`HTTP ${res.status}`);}
   return ['download','thumbnail'].includes(route)?res.blob():res.json();
 }
 async function tvList(kind,force=false){
   const cached=tvState.lists[kind];if(!force&&cached&&Date.now()-cached.at<60000)return cached.entries;
   const e=tvState.epoch,signal=tvState.controller.signal, map=new Map();let cursor=null;
   do{const result=await tvAPI('list',{kind,...(cursor?{cursor}:{})},signal);if(!tvCurrent(e))throw new DOMException('Cancelled','AbortError');for(const f of result.entries||[])map.set(f.path.toLowerCase(),f);cursor=result.has_more?result.cursor:null;tvStatus(`讀取清單中：${map.size.toLocaleString()} 筆`);}while(cursor);
-  const entries=[...map.values()].filter(f=>kind!=='master'||(f.path.split('/').length===5?/^Y27合約總表\.xlsx$/i.test(f.name):/_Y27合約總表\.xlsx$/i.test(f.name)));tvState.lists[kind]={entries,at:Date.now()};return entries;
+  const entries=[...map.values()];tvState.lists[kind]={entries,at:Date.now()};return entries;
 }
 function tvShell(title,html){tvRoot().innerHTML=`<div class="tv-panel"><div class="tv-title"><h2>${tvEsc(title)}</h2></div>${html}<p id="tvStatus" class="tv-status" role="status" aria-live="polite"></p></div>`;}
 function tvNavigate(page,arg=null,push=true){
@@ -2500,8 +2536,12 @@ function tvBack(){
   const last=tvState.stack.pop();if(last){tvNavigate(last.page,last.arg,false);return true;}
   tvCancel();tvState.book=null;tvState.sheet=null;tvRoot().innerHTML='';showView('homeView','首頁');return true;
 }
+function tvOpenLogin(){
+  tvCancel();tvState.page='login';tvState.stack=[];tvShell('團隊資料中心',`<p class="tv-hint">請輸入管理員提供的團隊存取金鑰。資料僅供查閱與下載。</p><form id="tvLogin"><label for="tvKey">團隊存取金鑰</label><input id="tvKey" type="password" autocomplete="off" required><button class="tv-primary" type="submit">開啟資料中心</button></form>`);
+  $('#tvLogin').onsubmit=async e=>{e.preventDefault();const button=e.target.querySelector('button');button.disabled=true;tvState.key=$('#tvKey').value.trim();tvStatus('驗證中…');try{await tvAPI('health',{});tvState.stack=[];tvNavigate('menu',null,false);}catch(err){tvState.key='';tvErr(err);}finally{button.disabled=false;}};
+}
 function tvMenu(){
-  tvShell('團隊資料中心',`<div class="tv-menu"><button class="tv-entry" data-tvgo="master"><strong>📄 Y27 合約總表</strong><small>網頁預覽、搜尋及 Excel 下載</small></button><button class="tv-entry" data-tvgo="people"><strong>📁 個人資料專區</strong><small>依人員查閱 Y27 合約總表</small></button><button class="tv-entry" data-tvgo="photos"><strong>📷 巡店照片相簿</strong><small>依使用者、日期、店名搜尋</small></button></div>`);$$('[data-tvgo]').forEach(b=>b.onclick=()=>tvNavigate(b.dataset.tvgo));
+  tvShell('團隊資料中心',`<div class="tv-menu"><button class="tv-entry" data-tvgo="master"><strong>📄 Y27 合約總表</strong><small>網頁預覽、搜尋及 Excel 下載</small></button><button class="tv-entry" data-tvgo="people"><strong>📁 個人資料專區</strong><small>依人員查閱 Excel 表格</small></button><button class="tv-entry" data-tvgo="photos"><strong>📷 巡店照片相簿</strong><small>依使用者、日期、店名搜尋</small></button></div>`);$$('[data-tvgo]').forEach(b=>b.onclick=()=>tvNavigate(b.dataset.tvgo));
 }
 async function tvFiles(mode,person){
   const e=tvState.epoch;tvShell(mode==='master'?'Y27 合約總表':mode==='people'?'個人資料專區':person,`<div class="tv-toolbar"><button class="tv-btn" id="tvRefresh" type="button">重新整理</button></div><div id="tvFileList"></div>`);
@@ -2586,86 +2626,8 @@ async function tvPhotos(){
   let debounce;$('#tvPhotoQuery').oninput=()=>{clearTimeout(debounce);debounce=setTimeout(()=>{if(tvCurrent(e)){page=0;render();}},150);};for(const id of ['tvPhotoPerson','tvPhotoFrom','tvPhotoTo','tvPhotoSort'])$('#'+id).onchange=()=>{page=0;render();};$('#tvPhotoPagePrev').onclick=()=>{page--;render();};$('#tvPhotoPageNext').onclick=()=>{page++;render();};$('#tvPhotoRefresh').onclick=()=>void load(true);await load(false);
 }
 function installTeamView(){
-  if($('#teamViewEntry'))return;const menu=$('#homeView .home-menu');if(!menu)return;const b=document.createElement('button');b.id='teamViewEntry';b.className='home-action';b.type='button';b.innerHTML='<span style="display:flex;align-items:center;gap:12px;text-align:left"><span style="font-size:22px;line-height:1">📁</span><span style="display:flex;flex-direction:column;align-items:flex-start;gap:3px"><strong>團隊資料中心</strong><small style="color:#111;font-size:.88em;font-weight:400">合約總表、個人資料、巡店照片</small></span></span>';menu.append(b);
-  const section=document.createElement('section');section.id='teamView';section.className='view';section.hidden=true;section.innerHTML='<div id="teamViewBody"></div>';$('main').append(section);b.onclick=()=>{showView('teamView','團隊資料中心');tvState.stack=[];tvNavigate('menu',null,false);};
+  if($('#teamViewEntry'))return;const menu=$('#homeView .home-menu');if(!menu)return;const b=document.createElement('button');b.id='teamViewEntry';b.className='home-action';b.type='button';b.innerHTML='<span style="display:flex;align-items:center;gap:12px;text-align:left"><span style="font-size:22px;line-height:1">📁</span><span style="display:flex;flex-direction:column;align-items:flex-start;gap:3px"><strong>團隊資料中心</strong><small style="color:#111;font-size:.88em;font-weight:400">合約總表、個人資料、巡店照片</small></span></span>';menu.insertBefore(b,menu.querySelector('[data-view="settingsView"]'));
+  const section=document.createElement('section');section.id='teamView';section.className='view';section.hidden=true;section.innerHTML='<div id="teamViewBody"></div>';$('main').append(section);b.onclick=()=>{showView('teamView','團隊資料中心');tvState.stack=[];if(tvState.key)tvNavigate('menu',null,false);else tvOpenLogin();};
 }
 
-// V13 trial: authenticated account and per-account local draft storage.
-let v13User=null, v13Token='', v13Started=false;
-const V13_TOKEN_KEY='svms_v13_login_token';
-const v13APIBase=new URL('v13/',SVMS_UPLOAD_ENDPOINT);
-// Protect all same-origin data fetches, including the unchanged legacy sales patch.
-const v13NativeFetch=window.fetch.bind(window);
-window.fetch=async function(input,options){
- const url=new URL(input instanceof Request?input.url:String(input),location.href);
- if(url.origin!==location.origin || !url.pathname.startsWith('/data/'))return v13NativeFetch(input,options);
- const h=new Headers(input instanceof Request?input.headers:undefined);
- new Headers(options?.headers||{}).forEach((v,k)=>h.set(k,v));
- h.set('Authorization','Bearer '+v13Token);
- const r=await v13NativeFetch(input,{...options,headers:h,cache:'no-store',redirect:'error'});
- if(r.status===401)v13Lock('登入已失效，請重新登入。巡店資料仍保留。');
- return r;
-};
-function v13StoredToken(){try{return sessionStorage.getItem(V13_TOKEN_KEY)||localStorage.getItem(V13_TOKEN_KEY)||'';}catch{return '';}}
-function v13SaveToken(token,remember){sessionStorage.removeItem(V13_TOKEN_KEY);localStorage.removeItem(V13_TOKEN_KEY);(remember?localStorage:sessionStorage).setItem(V13_TOKEN_KEY,token);}
-function v13ForgetToken(){for(const s of [sessionStorage,localStorage]){try{if(s.getItem(V13_TOKEN_KEY)===v13Token)s.removeItem(V13_TOKEN_KEY);}catch{}}v13Token='';}
-function v13Message(message){$('#v13LoginMessage').textContent=message;}
-function v13Lock(message){v13ForgetToken();document.body.classList.remove('v13-ready');$('#v13Login').hidden=false;$('#v13Password').value='';v13Message(message);}
-async function v13Request(route,body={},auth=true){
- const h={'Content-Type':'application/json'};if(auth)h.Authorization='Bearer '+v13Token;
- const r=await fetch(new URL(route,v13APIBase),{method:'POST',headers:h,body:JSON.stringify(body),cache:'no-store'});
- const d=await r.json().catch(()=>({}));if(!r.ok||!d.ok){if(auth&&r.status===401)v13Lock('登入已失效，請重新登入。已儲存的巡店資料會保留。');throw Error(d.error||`HTTP ${r.status}`);}return d;
-}
-async function v13UploadFetch(options){const h=new Headers(options.headers||{});h.set('Authorization','Bearer '+v13Token);const r=await fetch(new URL('upload',v13APIBase),{...options,headers:h,cache:'no-store'});if(r.status===401)v13Lock('登入已失效，請重新登入。巡店資料仍保留。');return r;}
-function v13SetAccount(u){
- if(!u||!Number.isSafeInteger(u.id)||u.id<1||!u.folder_name)throw Error('帳號資料異常');v13User=u;
- const prefix=`svms_v13_user_${u.id}_`;
- SESSION_KEY=prefix+'today_session';SESSION_BACKUP_KEY=prefix+'today_session_backup';SESSION_DB_NAME=prefix+'session_backup';LAST_UPLOAD_SIGNATURE_KEY=prefix+'last_upload_signature';UPLOADED_PHOTO_IDS_KEY=prefix+'uploaded_photo_ids';
-}
-function v13Home(){
- $('#v13Identity').textContent=`使用者：${v13User.display_name}｜${v13User.role==='admin'?'管理員':'一般使用者'}`;
- const menu=$('#homeView .home-menu');
- if(v13User.role==='admin'){
-  const b=document.createElement('button');b.type='button';b.className='home-action';b.id='v13AdminEntry';b.textContent='使用者管理';b.onclick=()=>{showView('v13AdminView','使用者管理');void v13AdminList();};menu.append(b);
-  const view=document.createElement('section');view.id='v13AdminView';view.className='view';view.hidden=true;view.innerHTML=`<div class="v13-panel"><h2>使用者管理</h2><p class="form-help">固定資料夾建立後不可修改。新增人員前，請核對既有 Team_View 資料夾及 Y27 合約負責人。</p><form id="v13Create" class="v13-form"><label>登入帳號<input name="username" required maxlength="64" autocomplete="off"></label><label>顯示名稱<input name="display_name" required maxlength="80"></label><label>固定資料夾<input name="folder_name" required maxlength="40" placeholder="例如 William、小歐"></label><label>初始密碼（至少 12 字元）<input name="password" type="password" required minlength="12" maxlength="256" autocomplete="new-password"></label><button type="submit" class="v13-primary">新增一般使用者</button></form><p id="v13AdminStatus" role="status"></p><div id="v13Users"></div></div>`;$('main').append(view);
-  $('#v13Create').onsubmit=async e=>{e.preventDefault();const f=e.currentTarget,b=f.querySelector('button');b.disabled=true;try{const d=Object.fromEntries(new FormData(f));if(!confirm(`新增 ${d.username}？固定資料夾：${d.folder_name}（建立後不可更改）`))return;await v13Request('admin/create',d);f.reset();await v13AdminList('新增成功。');}catch(err){$('#v13AdminStatus').textContent=err.message;}finally{b.disabled=false;}};
- }
- const logout=document.createElement('button');logout.type='button';logout.className='home-action';logout.id='v13Logout';logout.textContent='登出系統';menu.append(logout);logout.onclick=async()=>{
-  if(currentPhotoDraft.length){alert('請先完成或取消目前巡店編輯，再登出。');return;}
-  if(getSession().length&&!confirm('仍有尚未完成的巡店資料。登出後會保留在此帳號的本機暫存，下次登入同帳號可繼續處理。確定登出？'))return;
-  logout.disabled=true;try{await v13Request('logout');v13ForgetToken();location.reload();}catch(err){alert('登出未完成：'+err.message);logout.disabled=false;}
- };
-}
-async function v13AdminList(message=''){
- const host=$('#v13Users'),status=$('#v13AdminStatus');status.textContent='讀取帳號…';
- try{const data=await v13Request('admin/list');host.replaceChildren();
-  for(const u of data.users){const card=document.createElement('article');card.className='v13-user-card';const title=document.createElement('strong');title.textContent=u.display_name+'（'+u.username+'）';const info=document.createElement('p');info.textContent=`資料夾：${u.folder_name}｜${u.role==='admin'?'管理員':'一般使用者'}｜${u.is_active?'啟用':'停用'}｜最後登入：${u.last_login_at||'尚未登入'}`;card.append(title,info);
-   if(u.role!=='admin'){
-    const row=document.createElement('div');row.className='v13-admin-actions';
-    const btn=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='v13-secondary';b.textContent=label;b.onclick=fn;row.append(b);return b;};
-    const apply=async(route,body,msg)=>{try{await v13Request(route,{id:u.id,...body});await v13AdminList(msg);}catch(err){status.textContent=err.message;}};
-    btn(u.is_active?'停用':'啟用',()=>{if(confirm(`${u.is_active?'停用':'啟用'} ${u.username}？`))void apply('admin/status',{active:!u.is_active},'帳號狀態已更新。');});
-    const editor=document.createElement('form');editor.className='v13-form';editor.hidden=true;card.append(row,editor);
-    const edit=(reset)=>{editor.replaceChildren();editor.hidden=false;const label=document.createElement('label');label.textContent=reset?'新密碼（至少 12 字元）':'新顯示名稱';const inp=document.createElement('input');inp.required=true;inp.type=reset?'password':'text';inp.autocomplete=reset?'new-password':'off';inp.maxLength=reset?256:80;if(reset)inp.minLength=12;else inp.value=u.display_name;label.append(inp);const submit=document.createElement('button');submit.type='submit';submit.textContent='確認';submit.className='v13-primary';const cancel=document.createElement('button');cancel.type='button';cancel.textContent='取消';cancel.className='v13-secondary';cancel.onclick=()=>{editor.hidden=true;editor.replaceChildren();};editor.append(label,submit,cancel);editor.onsubmit=async e=>{e.preventDefault();if(reset&&!confirm('重設密碼將撤銷該帳號所有登入授權，確定？'))return;submit.disabled=true;await apply(reset?'admin/reset':'admin/display',reset?{password:inp.value}:{display_name:inp.value.trim()},reset?'密碼已重設。':'顯示名稱已更新。');inp.value='';submit.disabled=false;};inp.focus();};
-    btn('重設密碼',()=>edit(true));btn('修改顯示名稱',()=>edit(false));
-    const del=btn('刪除帳號',async()=>{
-      if(!confirm(`確定永久刪除帳號 ${u.username}？\n登入授權將失效。Dropbox 個人資料夾、Excel、照片及 Master 不會刪除。\n請先確認該使用者已完成上傳或下載備援；舊帳號的本機暫存不會自動轉移。`))return;
-      const typed=prompt(`再次確認：請輸入完整登入帳號 ${u.username}`);
-      if(typed===null)return;
-      if(typed!==u.username){status.textContent='確認帳號名稱不符，未刪除。';return;}
-      del.disabled=true;
-      try{await apply('admin/delete',{confirm_username:typed},'帳號已刪除，工作資料保留。');}finally{del.disabled=false;}
-    });del.classList.add('v13-danger');
-   }
-   host.append(card);
-  }status.textContent=message||`共 ${data.users.length} 個帳號`;
- }catch(err){status.textContent=err.message;}
-}
-async function v13Enter(u){if(v13Started){location.reload();return;}v13SetAccount(u);v13Started=true;await initialize();if(!v13Token)return;v13Home();const s=document.createElement('script');s.src='sales_trial_patch.js';document.body.append(s);$('#v13Login').hidden=true;document.body.classList.add('v13-ready');}
-async function v13Boot(){
- const form=$('#v13LoginForm');form.onsubmit=async e=>{e.preventDefault();const b=$('#v13LoginButton');b.disabled=true;v13Message('驗證中…');try{const remember=$('#v13Remember').checked;const d=await v13Request('login',{username:$('#v13Username').value.trim(),password:$('#v13Password').value,remember},false);v13Token=d.token;v13SaveToken(v13Token,remember);$('#v13Password').value='';await v13Enter(d.user);}catch(err){v13Message(err.message);}finally{b.disabled=false;}};
- v13Token=v13StoredToken();if(!v13Token){v13Message('');return;}
- try{v13Message('確認登入狀態…');const d=await v13Request('me');await v13Enter(d.user);}catch(err){v13Message(err.message);}
-}
-
-v13Boot();
+initialize();
