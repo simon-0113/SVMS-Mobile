@@ -2196,6 +2196,7 @@ async function initialize() {
   cvsButton.innerHTML = `<span style="display:flex;align-items:center;gap:12px;text-align:left"><span style="font-size:22px;line-height:1">🏪</span><span style="display:flex;flex-direction:column;align-items:flex-start;gap:3px"><strong>CVS 店家查詢</strong><small style="color:#111;font-size:.88em;font-weight:400">便利商店資訊、銷售紀錄及巡店</small></span></span>`;
   gtButton.after(cvsButton);
   cvsButton.addEventListener("click", () => openChannelSearch("CVS"));
+  installTeamView();
 }
 
 function openChannelSearch(channel) {
@@ -2216,7 +2217,7 @@ $$(".home-action").forEach(button => button.addEventListener("click", () => {
   showView(button.dataset.view, titles[button.dataset.view]);
 }));
 
-$("#backButton").addEventListener("click", () => showView("homeView", "首頁"));
+$("#backButton").addEventListener("click", () => { if (!tvBack()) showView("homeView", "首頁"); });
 $("#searchButton").addEventListener("click", () => renderMatches(searchStores($("#storeQuery").value.trim())));
 $("#storeQuery").addEventListener("keydown", event => {
   if (event.key === "Enter") renderMatches(searchStores(event.target.value.trim()));
@@ -2496,5 +2497,137 @@ async function openQiaosen(s,item=null){
  $$('[data-qline]').forEach(row=>{const field=row.querySelector('[data-qproduct]'); const buttons=[...row.querySelectorAll('[data-qmark]')]; const clear=row.querySelector('[data-qclear]'); const refresh=()=>{buttons.forEach(btn=>btn.setAttribute('aria-pressed',String(field.value===btn.dataset.qmark)));clear.textContent=field.value==='X'?'已選清除（取消）':'清除原值';clear.setAttribute('aria-pressed',String(field.value==='X'));count();}; buttons.forEach(btn=>btn.onclick=()=>{field.value=field.value===btn.dataset.qmark?'':btn.dataset.qmark;refresh();});clear.onclick=()=>{field.value=field.value==='X'?'':'X';refresh();};refresh();}); count(); showView('updateView','喬森分布更新'); await preparePhotoDraft(item);
 }
 function collectQiaosen(){return {visit_date:$('#visit_date').value,store_name:currentStore.store_name,qiaosen_row:currentStore.row,address:currentStore.address,...($('#qClearNote').checked ? {qiaosen_clear_note:true} : ($('#qNote').value.trim() && $('#qNote').value.trim()!==String(currentStore.note??'').trim() ? {qiaosen_note:$('#qNote').value.trim()} : {})),qiaosen_products:Object.fromEntries($$('[data-qproduct]').filter(x=>x.value).map(x=>[qiaosenData.products[Number(x.dataset.qproduct)],x.value]))};}
+
+// ===== SVMS V12 Team View (read-only, on-demand, no external libraries) =====
+const tvState={key:'',page:'menu',stack:[],lists:{},epoch:0,urls:[],controller:null,book:null,sheet:null,photoIndex:0,photoPage:0,photoPerson:'',photoQuery:'',photoFrom:'',photoTo:'',photoSort:'new',filtered:[]};
+const tvRoot=()=>$('#teamViewBody');
+const tvEsc=v=>escapeHtml(v??'');
+function tvRevoke(){for(const u of tvState.urls)URL.revokeObjectURL(u);tvState.urls=[];}
+function tvCancel(){tvState.epoch++;tvState.controller?.abort();tvState.controller=new AbortController();tvRevoke();}
+function tvCurrent(e){return e===tvState.epoch && !$('#teamView')?.hidden;}
+function tvStatus(s){const el=$('#tvStatus');if(el)el.textContent=s;}
+function tvErr(e){if(e.name==='AbortError')return;tvStatus(e.message||'資料讀取失敗');}
+function tvDate(s){return /^\d{4}-\d{2}-\d{2}/.test(s||'')?s.slice(0,10):'';}
+function tvPhotoDate(f){return tvDate(f.name)||tvDate(f.modified);}
+function tvPerson(f){return f.path.split('/').at(-2)||'';}
+const tvNorm=s=>String(s??'').normalize('NFKC').toLowerCase().replace(/[\s_\-－—]/g,'');
+function tvSize(n){return n>=1048576?`${(n/1048576).toFixed(1)} MB`:`${Math.max(1,Math.round(n/1024))} KB`;}
+function tvDownload(blob,name){const a=document.createElement('a');const u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);}
+async function tvAPI(route,body,signal=tvState.controller?.signal){
+  const res=await fetch(new URL('team-view/'+route,SVMS_UPLOAD_ENDPOINT),{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tvState.key},body:JSON.stringify(body||{}),signal,cache:'no-store'});
+  if(!res.ok){const j=await res.json().catch(()=>({}));if(res.status===401)tvState.key='';throw Error(j.error||`HTTP ${res.status}`);}
+  return ['download','thumbnail'].includes(route)?res.blob():res.json();
+}
+async function tvList(kind,force=false){
+  const cached=tvState.lists[kind];if(!force&&cached&&Date.now()-cached.at<60000)return cached.entries;
+  const e=tvState.epoch,signal=tvState.controller.signal, map=new Map();let cursor=null;
+  do{const result=await tvAPI('list',{kind,...(cursor?{cursor}:{})},signal);if(!tvCurrent(e))throw new DOMException('Cancelled','AbortError');for(const f of result.entries||[])map.set(f.path.toLowerCase(),f);cursor=result.has_more?result.cursor:null;tvStatus(`讀取清單中：${map.size.toLocaleString()} 筆`);}while(cursor);
+  const entries=[...map.values()];tvState.lists[kind]={entries,at:Date.now()};return entries;
+}
+function tvShell(title,html){tvRoot().innerHTML=`<div class="tv-panel"><div class="tv-title"><h2>${tvEsc(title)}</h2><button class="tv-btn" id="tvExit" type="button">鎖定</button></div>${html}<p id="tvStatus" class="tv-status" role="status" aria-live="polite"></p></div>`;$('#tvExit').onclick=()=>{tvState.key='';tvState.lists={};tvState.book=null;tvState.sheet=null;tvState.filtered=[];tvState.stack=[];tvOpenLogin();};}
+function tvNavigate(page,arg=null,push=true){
+  tvCancel();if(push)tvState.stack.push({page:tvState.page,arg:tvState.arg});tvState.page=page;tvState.arg=arg;
+  if(page!=='workbook'){tvState.book=null;tvState.sheet=null;}
+  if(page==='menu')tvMenu();else if(page==='master')void tvFiles('master');else if(page==='people')void tvFiles('people');else if(page==='person')void tvFiles('person',arg);else if(page==='workbook')void tvWorkbook(arg);else if(page==='photos')void tvPhotos();
+}
+function tvBack(){
+  if(!$('#teamView')||$('#teamView').hidden)return false;
+  if($('#tvLightbox')&&!$('#tvLightbox').hidden){tvCloseLightbox();return true;}
+  const last=tvState.stack.pop();if(last){tvNavigate(last.page,last.arg,false);return true;}
+  tvCancel();tvState.book=null;tvState.sheet=null;tvRoot().innerHTML='';showView('homeView','首頁');return true;
+}
+function tvOpenLogin(){
+  tvCancel();tvState.page='login';tvState.stack=[];tvShell('團隊資料中心',`<p class="tv-hint">請輸入管理員提供的團隊存取金鑰。資料僅供查閱與下載。</p><form id="tvLogin"><label for="tvKey">團隊存取金鑰</label><input id="tvKey" type="password" autocomplete="off" required><button class="tv-primary" type="submit">開啟資料中心</button></form>`);
+  $('#tvLogin').onsubmit=async e=>{e.preventDefault();const button=e.target.querySelector('button');button.disabled=true;tvState.key=$('#tvKey').value.trim();tvStatus('驗證中…');try{await tvAPI('health',{});tvState.stack=[];tvNavigate('menu',null,false);}catch(err){tvState.key='';tvErr(err);}finally{button.disabled=false;}};
+}
+function tvMenu(){
+  tvShell('團隊資料中心',`<div class="tv-menu"><button class="tv-entry" data-tvgo="master"><strong>📄 Y27 合約總表</strong><small>網頁預覽、搜尋及 Excel 下載</small></button><button class="tv-entry" data-tvgo="people"><strong>📁 個人資料專區</strong><small>依人員查閱 Excel 表格</small></button><button class="tv-entry" data-tvgo="photos"><strong>📷 巡店照片相簿</strong><small>依使用者、日期、店名搜尋</small></button></div>`);$$('[data-tvgo]').forEach(b=>b.onclick=()=>tvNavigate(b.dataset.tvgo));
+}
+async function tvFiles(mode,person){
+  const e=tvState.epoch;tvShell(mode==='master'?'Y27 合約總表':mode==='people'?'個人資料專區':person,`<div class="tv-toolbar"><button class="tv-btn" id="tvRefresh" type="button">重新整理</button></div><div id="tvFileList"></div>`);
+  const load=async force=>{try{tvStatus('讀取檔案清單…');const entries=await tvList('master',force);if(!tvCurrent(e))return;const host=$('#tvFileList');host.innerHTML='';
+    if(mode==='people'){
+      const people=[...new Set(entries.filter(f=>f.path.split('/').length===6).map(tvPerson))].sort((a,b)=>a.localeCompare(b,'zh-Hant'));
+      people.forEach(p=>{const b=document.createElement('button');b.className='tv-entry';b.textContent='📁 '+p;b.onclick=()=>tvNavigate('person',p);host.append(b);});tvStatus(people.length?`${people.length} 位使用者`:'沒有可查閱的個人資料。');return;
+    }
+    let files=entries.filter(f=>mode==='master'?f.path.split('/').length===5:f.path.split('/').length===6&&tvPerson(f)===person);
+    if(mode==='master'&&files.some(f=>/^Y27合約總表\.xlsx$/i.test(f.name)))files=files.filter(f=>/^Y27合約總表\.xlsx$/i.test(f.name));
+    files.sort((a,b)=>a.name.localeCompare(b.name,'zh-Hant'));files.forEach(f=>{const card=document.createElement('div');card.className='tv-file';card.innerHTML=`<strong>${tvEsc(f.name)}</strong><small>${tvEsc(tvDate(f.modified))}｜${tvSize(f.size)}</small><div class="tv-toolbar"><button class="tv-primary" data-tvpreview type="button">網頁預覽</button><button class="tv-btn" data-tvdownload type="button">Excel 下載</button></div>`;card.querySelector('[data-tvpreview]').onclick=()=>tvNavigate('workbook',f);card.querySelector('[data-tvdownload]').onclick=async ev=>{const b=ev.currentTarget;b.disabled=true;try{tvStatus('下載中…');const blob=await tvAPI('download',{path:f.path});if(tvCurrent(e)){tvDownload(blob,f.name);tvStatus('下載已開始');}}catch(err){if(tvCurrent(e))tvErr(err);}finally{b.disabled=false;}};host.append(card);});tvStatus(files.length?`${files.length} 份檔案`:'找不到對應的 Excel 檔案，請確認 Team_View/master。');
+  }catch(err){if(tvCurrent(e))tvErr(err);}};
+  $('#tvRefresh').onclick=()=>void load(true);await load(false);
+}
+// Minimal OOXML reader: central-directory ZIP + workbook relationships + sheet XML.
+// Data preview only; no formula execution, macros, external links or edits.
+function tvZip(buffer){
+  const b=new Uint8Array(buffer),v=new DataView(buffer),dec=new TextDecoder();let end=-1;
+  for(let i=b.length-22;i>=Math.max(0,b.length-65557);i--)if(v.getUint32(i,true)===0x06054b50&&i+22+v.getUint16(i+20,true)===b.length){end=i;break;}
+  if(end<0)throw Error('不是有效的 XLSX 壓縮檔');const n=v.getUint16(end+10,true);let at=v.getUint32(end+16,true);const entries=new Map();
+  if(n===65535||n>10000)throw Error('此 Excel 壓縮格式不支援');
+  for(let i=0;i<n;i++){if(at+46>b.length||v.getUint32(at,true)!==0x02014b50)throw Error('Excel ZIP 結構異常');const method=v.getUint16(at+10,true),flags=v.getUint16(at+8,true),size=v.getUint32(at+20,true),raw=v.getUint32(at+24,true),nl=v.getUint16(at+28,true),ex=v.getUint16(at+30,true),co=v.getUint16(at+32,true),off=v.getUint32(at+42,true);const name=dec.decode(b.subarray(at+46,at+46+nl));entries.set(name,{method,flags,size,raw,off});at+=46+nl+ex+co;}
+  return {has:name=>entries.has(name),async read(name){const f=entries.get(name);if(!f)throw Error('Excel 缺少 '+name);if(f.raw>64*1024*1024||f.flags&1)throw Error('工作表過大或加密，請下載 Excel 查閱');if(f.off+30>b.length||v.getUint32(f.off,true)!==0x04034b50)throw Error('Excel ZIP 檔案損壞');const start=f.off+30+v.getUint16(f.off+26,true)+v.getUint16(f.off+28,true);if(start+f.size>b.length)throw Error('Excel ZIP 長度錯誤');let bytes=b.subarray(start,start+f.size);if(f.method===8){let ds;try{ds=new DecompressionStream('deflate-raw');}catch{throw Error('此瀏覽器不支援 Excel 網頁解壓縮，請改用最新版 Chrome／Safari 或下載原檔。');}const reader=new Blob([bytes]).stream().pipeThrough(ds).getReader();const parts=[];let total=0;try{while(true){const q=await reader.read();if(q.done)break;total+=q.value.length;if(total>f.raw||total>64*1024*1024)throw Error('Excel 解壓縮大小異常');parts.push(q.value);}}finally{await reader.cancel().catch(()=>{});}bytes=new Uint8Array(total);let pos=0;for(const p of parts){bytes.set(p,pos);pos+=p.length;}}else if(f.method!==0)throw Error('不支援此 Excel 壓縮方式');if(bytes.length!==f.raw)throw Error('Excel 解壓縮長度不符');return dec.decode(bytes);}};
+}
+const tvXML=s=>{const d=new DOMParser().parseFromString(s,'application/xml');if(d.getElementsByTagName('parsererror').length)throw Error('Excel XML 格式錯誤');return d;};
+const tvTags=(n,tag)=>[...n.getElementsByTagNameNS('*',tag)];
+function tvUnescape(s){return String(s||'').replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi,(_,x)=>{if(x[0]==='#'){const n=x[1].toLowerCase()==='x'?parseInt(x.slice(2),16):Number(x.slice(1));return n>=0&&n<=0x10ffff?String.fromCodePoint(n):'�';}return ({amp:'&',lt:'<',gt:'>',quot:'"',apos:"'"})[x]||_;});}
+function tvAttr(s,name){const m=s.match(new RegExp('(?:^|\\s)'+name+'="([^"]*)"'));return m?tvUnescape(m[1]):'';}
+function tvCol(ref){let n=0;for(const c of ref.match(/^[A-Z]+/)?.[0]||'')n=n*26+c.charCodeAt(0)-64;return n-1;}
+function tvColName(n){let s='';for(n++;n>0;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s;}
+function tvNumber(raw,fmt,date1904){if(!raw||!Number.isFinite(Number(raw)))return raw;const n=Number(raw);if(fmt?.date){const ms=(n-(date1904?0:25569))*86400000+(date1904?Date.UTC(1904,0,1):0);const d=new Date(ms);if(Number.isFinite(d.getTime())){const iso=d.toISOString();return fmt.timeOnly?iso.slice(11,19):fmt.time?iso.slice(0,19).replace('T',' '):iso.slice(0,10);}}if(fmt?.percent)return (n*100).toFixed(fmt.decimals)+'%';if(fmt?.zeroPad&&Number.isInteger(n))return raw.padStart(fmt.zeroPad,'0');return raw;}
+async function tvReadBook(blob){
+  if(blob.size>20*1024*1024)throw Error('Excel 超過 20 MB 預覽上限，請使用下載功能。');const zip=tvZip(await blob.arrayBuffer()),work=tvXML(await zip.read('xl/workbook.xml')),rels=tvXML(await zip.read('xl/_rels/workbook.xml.rels'));
+  const relMap=new Map(tvTags(rels,'Relationship').filter(r=>r.getAttribute('TargetMode')!=='External'&&r.getAttribute('Type')?.endsWith('/worksheet')).map(r=>[r.getAttribute('Id'),r.getAttribute('Target')]));
+  const sheets=tvTags(work,'sheet').filter(s=>!['hidden','veryHidden'].includes(s.getAttribute('state'))).map(s=>{const id=s.getAttribute('r:id')||s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id');let path=relMap.get(id)||'';path=path.startsWith('/')?path.slice(1):'xl/'+path;if(!/^xl\/worksheets\/[^/]+\.xml$/.test(path))return null;return {name:s.getAttribute('name'),path};}).filter(Boolean);
+  if(!sheets.length)throw Error('找不到可預覽的工作表');const shared=[];if(zip.has('xl/sharedStrings.xml')){const d=tvXML(await zip.read('xl/sharedStrings.xml'));for(const si of tvTags(d,'si'))shared.push(tvTags(si,'t').map(t=>t.textContent).join(''));}
+  const formats=[];if(zip.has('xl/styles.xml')){const d=tvXML(await zip.read('xl/styles.xml')),custom=new Map(tvTags(d,'numFmt').map(x=>[Number(x.getAttribute('numFmtId')),x.getAttribute('formatCode')]));const xfs=tvTags(d,'cellXfs')[0];for(const x of xfs?.children||[]){const id=Number(x.getAttribute('numFmtId')),f=(custom.get(id)||'').replace(/"[^"]*"|\\.|\[[^\]]*\]/g,'');const date=[14,15,16,17,18,19,20,21,22,27,28,29,30,31,32,33,34,35,36,45,46,47,50,51,52,53,54,55,56,57,58].includes(id)||/[yd]/i.test(f)||/h+:m+/i.test(f);formats.push({date,time:[18,19,20,21,22,45,46,47].includes(id)||/h|s/i.test(f),timeOnly:[18,19,20,21,45,46,47].includes(id)||(!/[yd]/i.test(f)&&/h+:m+/i.test(f)),percent:id===9||id===10||f.includes('%'),decimals:id===10?2:(f.match(/\.(0+)%/)?.[1].length||0),zeroPad:/^0{2,}$/.test(f)?f.length:0});}}
+  return {zip,sheets,shared,formats,date1904:['1','true'].includes(tvTags(work,'workbookPr')[0]?.getAttribute('date1904'))};
+}
+async function tvReadSheet(book,index){
+  const xml=await book.zip.read(book.sheets[index].path),data=xml.match(/<sheetData(?:\s[^>]*)?>([\s\S]*?)<\/sheetData>/)?.[1]||'';const rows=[];let cols=0;let formulaMissing=0;
+  for(const rm of data.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)){
+    const values=[];let populated=false;const rowNum=Number(tvAttr(rm[1],'r'))||rows.length+1;
+    for(const cm of (rm[2]||'').matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)){
+      const col=tvCol(tvAttr(cm[1],'r'));if(col<0||col>=512)continue;const type=tvAttr(cm[1],'t'),body=cm[2]||'',raw=tvUnescape(body.match(/<v(?:\s[^>]*)?>([\s\S]*?)<\/v>/)?.[1]||'');let val=raw;
+      if(type==='inlineStr')val=[...body.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map(m=>tvUnescape(m[1])).join('');else if(type==='s')val=book.shared[Number(raw)]??'';else if(type==='b')val=raw==='1'?'TRUE':raw==='0'?'FALSE':'';else if(!type||type==='n')val=tvNumber(raw,book.formats[Number(tvAttr(cm[1],'s')||0)],book.date1904);
+      if(!val&&/<f(?:\s|>)/.test(body)){val='（公式未儲存結果）';formulaMissing++;}
+      if(val!==''){values[col]=val;populated=true;cols=Math.max(cols,col+1);}
+    }
+    if(populated)rows.push({number:rowNum,values});
+  }
+  const h=rows.slice(0,10).findIndex(r=>r.values.some(v=>/^(店名|店家名稱|門市名稱|店家名|Store Name)$/i.test(String(v||'').trim())));const hi=h<0?0:h;
+  const header=rows[hi]||{number:1,values:[]};const names=Array.from({length:cols},(_,i)=>header.values[i]||tvColName(i));const store=names.findIndex(v=>/^(店名|店家名稱|門市名稱|店家名|Store Name)$/i.test(String(v).trim()));
+  return {rows:rows.slice(hi+1),summary:rows.slice(0,hi),names,header,store,cols,formulaMissing};
+}
+async function tvWorkbook(file){
+  const e=tvState.epoch;tvShell(file.name,`<div class="tv-toolbar"><button id="tvXDownload" class="tv-btn">下載原始 Excel</button></div><p class="tv-hint">唯讀預覽：顯示儲存的資料值；不重算公式，不還原 Excel 完整格式。</p><div id="tvXControls" hidden><div class="tv-filters"><label>工作表<select id="tvSheet"></select></label><label>搜尋欄位<select id="tvXColumn"></select></label><label>搜尋內容<input id="tvXQuery" type="search" placeholder="輸入店名或關鍵字"></label></div><div class="tv-toolbar"><button id="tvXPrev" class="tv-btn">上一頁</button><span id="tvXCount"></span><button id="tvXNext" class="tv-btn">下一頁</button></div><div id="tvTableWrap" class="tv-table-wrap" tabindex="0"></div></div>`);
+  $('#tvXDownload').onclick=async ev=>{const b=ev.currentTarget;b.disabled=true;try{const blob=tvState.book?.blob||await tvAPI('download',{path:file.path});if(tvCurrent(e))tvDownload(blob,file.name);}catch(err){if(tvCurrent(e))tvErr(err);}finally{b.disabled=false;}};
+  try{tvStatus('下載 Excel 預覽中…');const blob=await tvAPI('download',{path:file.path});if(!tvCurrent(e))return;tvStatus('解析工作表…');const book=await tvReadBook(blob);if(!tvCurrent(e))return;book.blob=blob;tvState.book=book;const sel=$('#tvSheet');book.sheets.forEach((s,i)=>sel.add(new Option(s.name,i)));let page=0,sheetSeq=0;
+    const render=()=>{const s=tvState.sheet;if(!s)return;const q=tvNorm($('#tvXQuery').value),col=Number($('#tvXColumn').value);const filtered=s.rows.filter(r=>!q||(col<0?r.values.some(v=>tvNorm(v).includes(q)):tvNorm(r.values[col]).includes(q)));const pages=Math.max(1,Math.ceil(filtered.length/40));page=Math.min(Math.max(0,page),pages-1);const part=filtered.slice(page*40,page*40+40);const cells=(r,tag)=>`<tr><${tag} class="tv-rowno">${r.number}</${tag}>${Array.from({length:s.cols},(_,i)=>`<${tag}>${tvEsc(r.values[i]||'')}</${tag}>`).join('')}</tr>`;
+      $('#tvTableWrap').innerHTML=`<table class="tv-table"><thead>${s.summary.map(r=>cells(r,'th')).join('')}<tr><th class="tv-rowno">列</th>${s.names.map(n=>`<th>${tvEsc(n)}</th>`).join('')}</tr></thead><tbody>${part.map(r=>cells(r,'td')).join('')}</tbody></table>`;$('#tvTableWrap').scrollTop=0;$('#tvXCount').textContent=`${filtered.length.toLocaleString()} 筆｜${page+1}/${pages} 頁`;$('#tvXPrev').disabled=page===0;$('#tvXNext').disabled=page>=pages-1;tvStatus((s.formulaMissing?`有 ${s.formulaMissing} 格公式未儲存結果。`:'')+(filtered.length?'':'沒有符合的資料。'));};
+    const loadSheet=async()=>{const seq=++sheetSeq;tvStatus('解析工作表…');tvState.sheet=null;$('#tvTableWrap').innerHTML='';try{const sheet=await tvReadSheet(book,Number(sel.value));if(!tvCurrent(e)||seq!==sheetSeq)return;tvState.sheet=sheet;const c=$('#tvXColumn');c.innerHTML='';c.add(new Option('全部欄位',-1));sheet.names.forEach((n,i)=>c.add(new Option(`${tvColName(i)}｜${n}`,i)));c.value=String(sheet.store>=0?sheet.store:-1);$('#tvXQuery').value='';page=0;render();}catch(err){if(tvCurrent(e)&&seq===sheetSeq)tvErr(err);}};
+    $('#tvXControls').hidden=false;sel.onchange=()=>void loadSheet();$('#tvXColumn').onchange=()=>{page=0;render();};$('#tvXQuery').oninput=()=>{page=0;render();};$('#tvXPrev').onclick=()=>{page--;render();};$('#tvXNext').onclick=()=>{page++;render();};await loadSheet();
+  }catch(err){if(tvCurrent(e))tvErr(err);}
+}
+function tvCloseLightbox(){const modal=$('#tvLightbox');if(!modal)return;modal.hidden=true;const img=$('#tvFullPhoto');if(img?.src){URL.revokeObjectURL(img.src);img.removeAttribute('src');}tvState.lightSeq=(tvState.lightSeq||0)+1;}
+async function tvShowPhoto(index){
+  const e=tvState.epoch,f=tvState.filtered[index];if(!f)return;tvState.photoIndex=index;const modal=$('#tvLightbox'),img=$('#tvFullPhoto');tvCloseLightbox();const seq=tvState.lightSeq;modal.hidden=false;$('#tvPhotoTitle').textContent=f.name;$('#tvPhotoMeta').textContent=`${tvPerson(f)}｜${tvPhotoDate(f)}｜${index+1}/${tvState.filtered.length}`;$('#tvPhotoPrev').disabled=index===0;$('#tvPhotoNext').disabled=index===tvState.filtered.length-1;$('#tvPhotoDownload').disabled=true;$('#tvPhotoMsg').textContent='載入原始照片…';
+  try{const blob=await tvAPI('download',{path:f.path});if(!tvCurrent(e)||seq!==tvState.lightSeq)return;const u=URL.createObjectURL(blob);tvState.urls.push(u);img.src=u;$('#tvPhotoMsg').textContent='';$('#tvPhotoDownload').disabled=false;$('#tvPhotoDownload').onclick=()=>tvDownload(blob,f.name);}catch(err){if(tvCurrent(e)&&seq===tvState.lightSeq)$('#tvPhotoMsg').textContent=err.message;}
+}
+async function tvPhotos(){
+  const e=tvState.epoch;tvShell('巡店照片相簿',`<div class="tv-filters"><label>店家名稱<input type="search" id="tvPhotoQuery" placeholder="輸入店名（部分文字即可）"></label><label>使用者<select id="tvPhotoPerson"><option value="">全部人員</option></select></label><label>起始日期<input type="date" id="tvPhotoFrom"></label><label>結束日期<input type="date" id="tvPhotoTo"></label><label>排序<select id="tvPhotoSort"><option value="new">最新優先</option><option value="old">最舊優先</option></select></label></div><div class="tv-toolbar"><button id="tvPhotoRefresh" class="tv-btn">重新整理</button><span id="tvPhotoCount"></span></div><div id="tvPhotoGrid" class="tv-photo-grid"></div><div class="tv-toolbar"><button id="tvPhotoPagePrev" class="tv-btn">上一頁</button><span id="tvPhotoPageText"></span><button id="tvPhotoPageNext" class="tv-btn">下一頁</button></div><div id="tvLightbox" class="tv-lightbox" role="dialog" aria-label="照片預覽" hidden><div class="tv-lightbox-inner"><div class="tv-title"><strong id="tvPhotoTitle"></strong><button id="tvPhotoClose" class="tv-btn">關閉</button></div><small id="tvPhotoMeta"></small><p id="tvPhotoMsg"></p><img id="tvFullPhoto" alt="巡店照片"><div class="tv-toolbar"><button id="tvPhotoPrev" class="tv-btn">上一張</button><button id="tvPhotoDownload" class="tv-primary">下載</button><button id="tvPhotoNext" class="tv-btn">下一張</button></div></div></div>`);
+  let all=[],page=0,renderSeq=0,thumbController=null;const grid=$('#tvPhotoGrid');
+  $('#tvPhotoClose').onclick=tvCloseLightbox;$('#tvPhotoPrev').onclick=()=>void tvShowPhoto(tvState.photoIndex-1);$('#tvPhotoNext').onclick=()=>void tvShowPhoto(tvState.photoIndex+1);let swipe=null;$('#tvFullPhoto').ontouchstart=ev=>{swipe=ev.changedTouches[0]?.clientX;};$('#tvFullPhoto').ontouchend=ev=>{if(swipe===null)return;const dx=ev.changedTouches[0]?.clientX-swipe;swipe=null;if(Math.abs(dx)>60)void tvShowPhoto(tvState.photoIndex+(dx<0?1:-1));};
+  const render=()=>{const seq=++renderSeq;thumbController?.abort();thumbController=new AbortController();const signal=thumbController.signal;tvState.controller.signal.addEventListener('abort',()=>thumbController.abort(),{once:true});tvCloseLightbox();tvRevoke();const q=tvNorm($('#tvPhotoQuery').value),p=$('#tvPhotoPerson').value,from=$('#tvPhotoFrom').value,to=$('#tvPhotoTo').value,order=$('#tvPhotoSort').value;
+    tvState.filtered=all.filter(f=>(!q||tvNorm(f.name).includes(q))&&(!p||tvPerson(f)===p)&&(!from||tvPhotoDate(f)>=from)&&(!to||tvPhotoDate(f)<=to)).sort((a,b)=>(order==='new'?-1:1)*(tvPhotoDate(a).localeCompare(tvPhotoDate(b))||String(a.modified).localeCompare(String(b.modified)))||a.name.localeCompare(b.name,'zh-Hant'));
+    const pages=Math.max(1,Math.ceil(tvState.filtered.length/12));page=Math.max(0,Math.min(page,pages-1));const items=tvState.filtered.slice(page*12,page*12+12);grid.innerHTML='';$('#tvPhotoCount').textContent=`${tvState.filtered.length.toLocaleString()} 張`;$('#tvPhotoPageText').textContent=`${page+1}/${pages} 頁`;$('#tvPhotoPagePrev').disabled=page===0;$('#tvPhotoPageNext').disabled=page>=pages-1;tvStatus(items.length?'':'沒有符合的照片。');
+    const tasks=items.map((f,i)=>{const b=document.createElement('button');b.className='tv-photo';b.type='button';b.innerHTML=`<div class="tv-thumb"><span>縮圖載入中</span></div><strong>${tvEsc(f.name)}</strong><small>${tvEsc(tvPerson(f))}｜${tvEsc(tvPhotoDate(f))}</small>`;b.onclick=()=>void tvShowPhoto(page*12+i);grid.append(b);return {f,box:b.querySelector('.tv-thumb')};});
+    let next=0;const runner=async()=>{while(next<tasks.length){const {f,box}=tasks[next++];try{const blob=await tvAPI('thumbnail',{path:f.path},signal);if(!tvCurrent(e)||seq!==renderSeq)return;const u=URL.createObjectURL(blob);tvState.urls.push(u);const img=document.createElement('img');img.src=u;img.alt=f.name;box.replaceChildren(img);}catch(err){if(!tvCurrent(e)||seq!==renderSeq)return;box.textContent='點選查看原圖';}}};for(let i=0;i<Math.min(3,tasks.length);i++)void runner();
+  };
+  const load=async force=>{try{tvStatus('讀取照片檔名，不下載原圖…');all=await tvList('photos',force);if(!tvCurrent(e))return;const sel=$('#tvPhotoPerson'),old=sel.value;sel.innerHTML='<option value="">全部人員</option>';[...new Set(all.map(tvPerson))].sort((a,b)=>a.localeCompare(b,'zh-Hant')).forEach(p=>sel.add(new Option(p,p)));if([...sel.options].some(x=>x.value===old))sel.value=old;page=0;render();}catch(err){if(tvCurrent(e))tvErr(err);}};
+  let debounce;$('#tvPhotoQuery').oninput=()=>{clearTimeout(debounce);debounce=setTimeout(()=>{if(tvCurrent(e)){page=0;render();}},150);};for(const id of ['tvPhotoPerson','tvPhotoFrom','tvPhotoTo','tvPhotoSort'])$('#'+id).onchange=()=>{page=0;render();};$('#tvPhotoPagePrev').onclick=()=>{page--;render();};$('#tvPhotoPageNext').onclick=()=>{page++;render();};$('#tvPhotoRefresh').onclick=()=>void load(true);await load(false);
+}
+function installTeamView(){
+  if($('#teamViewEntry'))return;const menu=$('#homeView .home-menu');if(!menu)return;const b=document.createElement('button');b.id='teamViewEntry';b.className='home-action';b.type='button';b.innerHTML='<span style="display:flex;align-items:center;gap:12px;text-align:left"><span style="font-size:22px;line-height:1">📁</span><span style="display:flex;flex-direction:column;align-items:flex-start;gap:3px"><strong>團隊資料中心</strong><small style="color:#111;font-size:.88em;font-weight:400">合約總表、個人資料、巡店照片</small></span></span>';menu.insertBefore(b,menu.querySelector('[data-view="settingsView"]'));
+  const section=document.createElement('section');section.id='teamView';section.className='view';section.hidden=true;section.innerHTML='<div id="teamViewBody"></div>';$('main').append(section);b.onclick=()=>{showView('teamView','團隊資料中心');tvState.stack=[];if(tvState.key)tvNavigate('menu',null,false);else tvOpenLogin();};
+}
 
 initialize();
