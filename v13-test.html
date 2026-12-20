@@ -20,7 +20,7 @@ body:not(.v13-ready) > .app-header,body:not(.v13-ready) > .app-shell{display:non
   </style>
 </head>
 <body>
-  <section id="v13Login"><p class="eyebrow dark">STORE VISIT MANAGEMENT SYSTEM</p><h1>SVMS MOBILE</h1><p>V13 帳號登入</p><form id="v13LoginForm" class="v13-form"><label>使用者帳號<input id="v13Username" required maxlength="64" autocomplete="username"></label><label>使用者密碼<input id="v13Password" type="password" required maxlength="256" autocomplete="current-password"></label><label class="v13-remember"><input id="v13Remember" type="checkbox" checked>記住登入狀態（30 天）</label><button id="v13LoginButton" class="v13-primary" type="submit">登入系統</button></form><p id="v13LoginMessage" role="status">確認登入狀態…</p><p id="v13TrialNotice">V13 新版入口。舊版未上傳巡店請先回原網站完成上傳；勿重複登錄。</p></section>
+  <section id="v13Login"><p class="eyebrow dark">STORE VISIT MANAGEMENT SYSTEM</p><h1>SVMS MOBILE</h1><p>V13 帳號登入</p><form id="v13LoginForm" class="v13-form"><label>使用者帳號<input id="v13Username" required maxlength="64" autocomplete="username"></label><label>使用者密碼<input id="v13Password" type="password" required maxlength="256" autocomplete="current-password"></label><label class="v13-remember"><input id="v13Remember" type="checkbox" checked>記住登入狀態（30 天）</label><button id="v13LoginButton" class="v13-primary" type="submit">登入系統</button></form><p id="v13LoginMessage" role="status">確認登入狀態…</p><p id="v13TrialNotice">SVMS V13 正式版，僅限授權人員登入。</p></section>
   <header class="app-header">
     <button id="backButton" class="header-back" type="button" hidden>返回</button>
     <div>
@@ -99,6 +99,6 @@ body:not(.v13-ready) > .app-header,body:not(.v13-ready) > .app-shell{display:non
     </section>
   </main>
 
-  <script src="v13-test-app.js?v=20261218-v13-transition"></script>
+  <script src="app.js?v=20261220-v13-official"></script>
 </body>
 </html>
